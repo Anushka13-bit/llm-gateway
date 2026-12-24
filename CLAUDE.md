@@ -5,7 +5,7 @@ OpenAI-compatible proxy in front of several LLM providers. It adds auth, limits,
 - [project-spec.md](project-spec.md): requirements, architecture, API, data model. The source of truth. Read section 12 before copying code from the original PDF guide; it lists known bugs.
 - [docs/plan.md](docs/plan.md): versions, issues, acceptance checks.
 
-**Status:** v0.9 code done. Still to measure: quality, savings and whether recovery helps (needs provider keys and human labels). See [CHANGELOG.md](CHANGELOG.md) for what each version added and measured.
+**Status:** v1.0 code done, not tagged. Still to do: real cost and quality numbers (needs provider keys), 50 human labels, demo video. See [docs/results.md](docs/results.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## Commands
 
@@ -17,6 +17,8 @@ uv run pytest -q -n 4                     # tests; need both databases
 uv run ruff check . && uv run ruff format .
 uv run python -m scripts.create_key team-a
 uv run uvicorn gateway.main:create_app --factory --port 8000
+uv run python -m scripts.load         # load test; empties Redis database 15
+docker compose -f compose.stack.yaml up --build -d --wait   # whole product, fake provider
 ```
 
 ## Stack

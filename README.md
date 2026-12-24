@@ -57,7 +57,20 @@ flowchart LR
 
 ## Measured
 
-@@RESULTS@@
+| What | Result |
+|---|---|
+| One provider fully down, healthy backup | 500 of 500 requests succeeded |
+| Added delay, 20 users, cache off | 29 ms at p95 |
+| Added delay, 20 users, cache on | 45 to 73 ms at p95 over three runs. **The 50 ms goal is not reliably met** |
+| Most requests per second, one gateway process | about 300 to 330 with the cache off, 180 to 280 with it on (20 users) |
+| Wrong cache matches, real embeddings | 0 on 300 labelled pairs, while 38% of reworded questions are found |
+| Repeated questions noticed | 68% on unseen pairs, 2% false alarms |
+| Personal data found | 96% of 71 prompts |
+| Prompt injection found | 70% of 40 attacks |
+
+The delays were measured on a busy 8-core laptop that also ran the load generator, a fake provider with 50 ms answers, and fake embeddings. The test prompts and pairs were written by the author of the rules, so expect lower scores on real traffic.
+
+**Not measured yet:** cost savings, answer quality, and whether helping with repeated questions really helps. No hosted provider has been called live. See [docs/results.md](docs/results.md).
 
 [CHANGELOG.md](CHANGELOG.md) has the commands, the conditions and what each number does not show.
 

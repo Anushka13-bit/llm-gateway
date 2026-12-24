@@ -126,14 +126,14 @@ def test_admin_creates_a_working_key(gateway, admin, mock, make_client):
     assert admin.post("/admin/keys", json={"tenant": "x", "allowed_models": ["zzz"]}).status_code == 400
 
 
-def test_revoked_key_stops_working_at_once(client, admin):
+def test_revoked_key_stops_working_at_once(client, admin, gateway):
     path = f"/admin/keys/{client.key['key_id']}"
     assert client.chat().status_code == 200
     first = admin.delete(path)
     assert first.status_code == 200 and client.chat().status_code == 401
     assert admin.delete(path).json() == first.json()  # revoking again keeps the first date
     assert admin.delete("/admin/keys/999999999").status_code == 404
-    assert httpx.delete(f"{client.base_url}admin/keys/1").status_code == 401
+    assert httpx.delete(f"{gateway}/admin/keys/1").status_code == 401
 
 
 def test_budget_change_applies_at_once(client, admin):

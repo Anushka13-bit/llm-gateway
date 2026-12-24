@@ -191,7 +191,7 @@ Each bullet under "Issues" below is one GitHub issue, in the order listed. Close
 5. `docs`: results write-up and 2-minute demo video
 
 **Done when**
-- [ ] G3 is measured under load
-- [ ] Limits stay correct across two gateway instances
-- [ ] A fresh clone runs with one command
+- [x] G3 is measured under load
+- [x] Limits stay correct across two gateway instances
+- [x] A fresh clone runs with one command
 - [ ] Every item in spec section 15 is ticked

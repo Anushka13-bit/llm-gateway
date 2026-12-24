@@ -345,10 +345,10 @@ Prices and Claude behaviour were checked against the Claude docs on 2026-12-24.
 
 ## 15. Deliverables
 
-- [ ] Gateway runs with one `docker compose` command
-- [ ] Dashboard: spend, latency, cache
+- [x] Gateway runs with one `docker compose` command
+- [x] Dashboard: spend, latency, cache
 - [ ] Reproducible benchmark with results table
-- [ ] Load test results with p95 overhead
-- [ ] README with architecture diagram and trade-offs
+- [x] Load test results with p95 overhead
+- [x] README with architecture diagram and trade-offs
 - [ ] 2-minute demo video
-- [ ] Write-up: what broke, what was measured, what to improve
+- [x] Write-up: what broke, what was measured, what to improve
