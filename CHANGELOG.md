@@ -2,6 +2,16 @@
 
 What each version added and what was measured. Newest first.
 
+## Fixes after v0.7
+
+- **Wrong cache hits:** symbols and repeated numbers must now match, so `5+3` and `5-3`, or C++ and C#, no longer share an answer. "Isn’t" with a curly apostrophe counts as "not".
+- **Opt-out:** `cache_answers: false` in `PUT /admin/storage/{tenant_id}` stops caching for a tenant and deletes its saved answers.
+- **Duplicates:** the same question asked many times at once is stored once.
+- Questions such as "What day is it?" are never cached.
+- **Slow lookups:** after a few calls Postgres parsed the embedding again for every entry. With 5,000 entries and realistic vectors the query took 610 ms, over the 500 ms limit, so the cache would have stopped working. It now takes 9 ms (medians, on a busy laptop).
+
+The accuracy table below still holds: the stricter check gives the same result on all 300 labelled pairs.
+
 ## v0.7 Semantic cache
 
 - A question asked again in other words is answered from an earlier answer, at no cost. `X-Gateway-Cache` says `hit`, `miss` or `skip`.

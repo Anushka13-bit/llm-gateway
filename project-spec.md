@@ -117,9 +117,9 @@ P0 = must have for the demo, P1 = should have, P2 = stretch. IDs are used in Git
 ### Semantic cache
 | ID | Pri | Requirement | Version |
 |---|---|---|---|
-| CCH-1 | P0 | Local embedding, cosine lookup, serve above a threshold if numbers, opposites and word order agree | v0.7 |
+| CCH-1 | P0 | Local embedding, cosine lookup, serve above a threshold if numbers, symbols, opposites and word order agree | v0.7 |
 | CCH-2 | P0 | Scope by tenant, model alias, system prompt and output-shaping options | v0.7 |
-| CCH-3 | P0 | Threshold and TTL in config; per-request opt-out | v0.7 |
+| CCH-3 | P0 | Threshold and TTL in config; opt-out per request and per tenant | v0.7 |
 | CCH-4 | P1 | Skip for tools, high temperature and time-sensitive prompts | v0.7 |
 | CCH-5 | P1 | Report the false-hit rate | v0.7, v0.8 |
 
@@ -224,7 +224,7 @@ Response headers: `X-Trace-Id`, `X-Gateway-Cache`, `X-Gateway-Model`, `X-Gateway
 
 | Table | Key columns |
 |---|---|
-| tenants | name, daily_budget_usd, monthly_budget_usd, prompt_storage, retention_days |
+| tenants | name, daily_budget_usd, monthly_budget_usd, prompt_storage, retention_days, cache_answers |
 | api_keys | tenant_id, key_hash, key_prefix, rpm_limit, tpm_limit, allowed_models, revoked_at |
 | requests | trace_id, tenant_id, key_id, model_requested, model_used, backend, tokens_in, tokens_out, usage_estimated, cost_usd, latency_ms, upstream_ms, status, http_status, cache_status, session_id, intervention, error |
 | request_payloads | trace_id, messages, response, expires_at (written only if the tenant allows it) |

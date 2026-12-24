@@ -1,7 +1,9 @@
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from pydantic import ValidationError
 
-from gateway.cache import compatible, fingerprint, skip_reason
+from gateway.cache import LOOKUP, compatible, fingerprint, skip_reason
 from gateway.config import GatewayConfig
 from gateway.schemas import ChatRequest
 from gateway.sse import pieces
@@ -91,6 +93,8 @@ def test_tenants_never_share(cached_gateway, cached, make_client):
     ("prompt", "options"),
     [
         ("What is the weather in Pune", {}),
+        ("What day is it?", {}),
+        ("What’s the date?", {}),
         (QUESTION, {"temperature": 0.9}),
         (QUESTION, {"headers": {"X-Cache": "bypass"}}),
         ("Is card 4242 4242 4242 4242 valid", {}),
@@ -158,6 +162,17 @@ def test_hits_work_without_budget(cached):
         ("How do I enable 2FA?", "How do I disable 2FA?", False),
         ("What is HTTP 404?", "What is HTTP 403?", False),
         ("Is it safe?", "Isn't it safe?", False),
+        ("Is it safe?", "Isn’t it safe?", False),
+        ("What is 5+3?", "What is 5-3?", False),
+        ("What is 5*3?", "What is 5/3?", False),
+        ("What is 2+2?", "What is 2+2+2?", False),
+        ("Is -5 bigger than 3?", "Is 5 bigger than 3?", False),
+        ("Is x > 3 valid?", "Is x < 3 valid?", False),
+        ("Is a == b?", "Is a != b?", False),
+        ("Plot x²", "Plot x³", False),
+        ("Sort a list in C++", "Sort a list in C#", False),
+        ("Sort a list in C++", "How to sort a C++ list?", True),
+        ("What is a well-known port?", "What's a well known port?", True),
         ("What is HTTP 404?", "what is http 404", True),
         ("How do I turn on alerts?", "How do I enable alerts?", True),
     ],
@@ -188,3 +203,45 @@ def test_changed_backend_model_does_not_hit(cached, make_gateway, mock):
     models = {"fast": {"backends": [backend("mock-new")]}}
     cached.base_url = make_gateway(cache=CACHE, models=models)
     ask(cached, expect="miss")
+
+
+def test_symbols_get_their_own_answer(cached, mock):
+    fill(cached, content="What is 5+3?")
+    ask(cached, "What is 5-3?", expect="miss")  # the mock embeds both the same
+
+
+def test_same_question_is_stored_once(cached, mock):
+    mock.put("/control/mock-small", json={"latency_ms": 200})
+    with ThreadPoolExecutor(10) as pool:
+        replies = list(pool.map(lambda _: cached.chat(QUESTION), range(10)))
+    assert [r.headers["x-gateway-cache"] for r in replies] == ["miss"] * 10
+    eventually(lambda: entries(cached))
+    ask(cached, expect="hit")
+    assert len(entries(cached)) == 1
+
+
+def test_evicted_entry_can_be_replaced(cached):
+    fill(cached)
+    sql("UPDATE cache_entries SET evicted_reason = 'bad' WHERE tenant_id = $1", cached.key["tenant_id"])
+    fill(cached)
+    ask(cached, expect="hit")
+
+
+def test_tenant_can_turn_caching_off(cached, admin):
+    path = f"/admin/storage/{cached.key['tenant_id']}"
+    fill(cached)
+    off = admin.put(path, json={"prompt_storage": "none", "cache_answers": False})
+    assert off.json()["cache_answers"] is False
+    assert entries(cached) == []
+    # Changing something else must not turn it back on.
+    assert admin.put(path, json={"prompt_storage": "none"}).json()["cache_answers"] is False
+    ask(cached, expect="skip")
+    assert entries(cached) == []
+    admin.put(path, json={"prompt_storage": "none", "cache_answers": True})
+    fill(cached)
+
+
+def test_lookup_parses_the_vector_once():
+    query = LOOKUP.replace("$1", "1").replace("$2", "'s'").replace("$3", "'[1,2]'")
+    plan = sql("EXPLAIN " + query)
+    assert any("InitPlan" in row["QUERY PLAN"] for row in plan), plan
