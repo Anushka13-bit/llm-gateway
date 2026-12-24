@@ -1,0 +1,8 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.models/
+.DS_Store
+evals/results/*.local.json
