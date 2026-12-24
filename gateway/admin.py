@@ -128,3 +128,29 @@ async def set_storage(tenant_id: int, body: Storage, request: Request):
     if row is None:
         raise GatewayError(404, "No such tenant", "tenant_not_found")
     return dict(row)
+
+
+@router.get("/frustration")
+async def frustration(request: Request, hours: int = Query(24, ge=1, le=8760), tenant_id: int | None = None):
+    """How often users had to ask again, what was done about it, and whether it helped."""
+
+    async def rows(query: str) -> list[dict]:
+        since = "created_at > now() - make_interval(hours => $1) AND ($2::int IS NULL OR tenant_id = $2)"
+        return [dict(r) for r in await request.app.state.db.fetch(query.format(since), hours, tenant_id)]
+
+    return {
+        "tenants": await rows(
+            "SELECT tenant_id, count(*) AS turns, count(DISTINCT session_id) AS conversations, "
+            "count(*) FILTER (WHERE reask) AS reasks, avg(reask::int)::float AS reask_rate "
+            "FROM (SELECT *, EXISTS (SELECT 1 FROM turn_signals s WHERE s.trace_id = r.trace_id) AS reask "
+            "FROM requests r WHERE session_id IS NOT NULL AND {}) t GROUP BY 1 ORDER BY reasks DESC"
+        ),
+        "interventions": await rows(
+            "SELECT tenant_id, level, type, outcome, count(*) AS count, "
+            "sum(extra_cost_usd) AS extra_cost_usd "
+            "FROM interventions WHERE {} GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 4"
+        ),
+        "feedback": await rows(
+            "SELECT tenant_id, rating, count(*) AS count FROM feedback WHERE {} GROUP BY 1, 2 ORDER BY 1, 2"
+        ),
+    }

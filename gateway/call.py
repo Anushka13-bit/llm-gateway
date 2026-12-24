@@ -9,6 +9,7 @@ from gateway.config import Backend
 from gateway.cost import cost_usd
 from gateway.guardrails import redact
 from gateway.limits import Reservation
+from gateway.recovery import KINDS, Check
 from gateway.schemas import Message
 from gateway.tracing import Trace
 
@@ -53,6 +54,8 @@ class Call:
         self.prompt: str | None = None
         self.answer = ""
         self.cache_slot: Slot | None = None
+        self.recovery: Check | None = None
+        self.tier: str | None = None  # the alias that answered
 
     @property
     def completion_id(self) -> str:
@@ -61,6 +64,12 @@ class Call:
     def flag(self, name: str) -> None:
         flags = self.headers.get("X-Gateway-Flags")
         self.headers["X-Gateway-Flags"] = f"{flags}, {name}" if flags else name
+
+    def intervene(self, level: int, reason: str) -> None:
+        """Note what is done differently because the user is asking again. The last call wins."""
+        self.recovery.level, self.recovery.reason = level, reason
+        self.row["intervention"] = self.headers["X-Gateway-Intervention"] = KINDS[level]
+        self.trace.add("intervention", 0, level=level, type=KINDS[level], reason=reason)
 
     def keep_prompt(self, messages: list[Message], redacted: bool) -> None:
         """Remember the prompt if the tenant's storage setting asks for this version of it."""
@@ -101,6 +110,12 @@ class Call:
         if self.tokens_held:
             used = self.tokens_in + self.tokens_out
             spawn(self.state.limiter.correct_tokens(self.auth, used - self.tokens_held))
+        if self.recovery:
+            recovery, answered = self.state.recovery, status in ("ok", "cancelled")
+            if status == "cancelled":
+                # The user may have stopped a bad answer to ask again.
+                spawn(recovery.remember(self.recovery, self.trace_id, self.tier, None))
+            spawn(recovery.save(self, self.recovery, answered))
 
     async def save(self, spans: list[tuple]) -> None:
         async with self.state.db.acquire() as conn, conn.transaction():

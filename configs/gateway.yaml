@@ -24,6 +24,8 @@ auto:
     - {keywords_any: [debug, prove, architecture, refactor, step by step], use: best}
     - {max_prompt_tokens: 300, keywords_any: [summarize, classify, extract, translate], use: fast}
   default: balanced
+  # Off until the eval harness has measured what it does to quality.
+  # cascade: {cheap: fast, strong: best}
 
 guardrails:
   pii: redact        # redact, block or off
@@ -34,3 +36,13 @@ cache:
   model: nomic-embed-text    # needs: ollama pull nomic-embed-text (274 MB). Without it every lookup is a miss.
   threshold: 0.94    # chosen with: python -m evals.cache.tune
   ttl_hours: 24
+
+# Needs X-Session-Id, X-User-Id or `user` from the client. Without one of them nothing is tracked.
+recovery:
+  ladder: [fast, balanced, best]
+  max_level: 2         # 3 also lets the gateway answer with one clarifying question
+  max_interventions: 3 # per conversation, as is the next line
+  max_extra_usd: 0.25
+  # Not tuned yet, so reworded questions are not detected: only exact repeats and complaints are.
+  # With nomic-embed-text installed, run python -m evals.recovery.tune and put the value here.
+  similarity: null

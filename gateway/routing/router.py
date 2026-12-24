@@ -7,7 +7,7 @@ from gateway.config import AutoRouting, Backend, Rule
 from gateway.cost import estimate_prompt
 from gateway.errors import GatewayError
 from gateway.providers.base import ProviderError
-from gateway.schemas import ChatRequest
+from gateway.schemas import ChatRequest, ChatResult
 
 
 async def first_success[T](
@@ -46,6 +46,23 @@ async def first_success[T](
     if last is None:
         raise GatewayError(503, "Every provider for this model is paused after failures", "circuit_open")
     raise last
+
+
+async def complete(call, req: ChatRequest, backends: list[Backend]) -> tuple[Backend, ChatResult]:
+    """One full answer, charged as soon as it arrives. A request can need several."""
+
+    async def attempt(backend: Backend, n: int) -> ChatResult:
+        call.row |= {"model_used": backend.model, "backend": backend.provider}
+        with call.trace.span(
+            "provider_call", provider=backend.provider, model=backend.model, attempt=n
+        ) as attrs:
+            result = await call.state.providers[backend.provider].complete(req, backend.model)
+            attrs |= {"tokens_in": result.tokens_in, "tokens_out": result.tokens_out}
+            return result
+
+    backend, result = await first_success(call, backends, attempt)
+    call.charge(backend, result.tokens_in, result.tokens_out)
+    return backend, result
 
 
 def _matches(rule: Rule, text: str, tokens: int) -> bool:

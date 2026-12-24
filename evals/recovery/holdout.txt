@@ -1,0 +1,84 @@
+# DRAFT LABELS, NOT YET REVIEWED BY A HUMAN. Written by the author of the rules in gateway/recovery.py, before
+# the rules were coded and never used to choose them. The same person wrote both, so this is not a blind test:
+# someone else should check every label, and ideally add pairs of their own.
+# label | previous message | next message.  R: retry of the same question. F: genuine follow-up. N: new topic.
+R | How do I flatten a nested list in Python? | That's incorrect, it only removes one level. How do I flatten a nested list?
+R | What is the tallest mountain in Africa? | that is wrong
+R | How do I add a table of contents in Word? | This isn't what I need. I want a table of contents in Word
+R | How do I kill a stuck process on Linux? | That does not help, the process is still stuck
+R | How do I write a for loop in Bash? | Please try again. A for loop in bash
+R | What is the atomic number of iron? | I think you're mistaken, what's iron's atomic number?
+R | How do I share my screen on Zoom? | You're answering a different question. How do I share my screen on Zoom?
+R | How do I split a string by comma in Java? | still getting an error, how do I split on commas in Java?
+R | How do I get rid of fruit flies? | None of that worked. How do I get rid of fruit flies?
+R | How do I change the default branch on GitHub? | Not quite, I want to change which branch is the default on GitHub
+R | How do I round a number to two decimals in SQL? | That was not my question
+R | How many ounces are in a cup? | Really? How many ounces does a cup hold?
+R | How do I block a caller on Android? | I asked how to block a caller, not how to mute one
+R | How do I connect to a remote MySQL server? | same problem as before, I can't connect to the remote MySQL server
+R | What is the plural of octopus? | hmm no, what is the plural of octopus
+R | How do I test a REST API? | Let me rephrase. What is a good way to test a REST API?
+R | How do I delete a remote git branch? | remove a branch from the remote in git
+R | What causes tides? | Why do tides happen?
+R | How do I create a pivot table in Excel? | Steps to make an Excel pivot table
+R | How do I unclog a kitchen sink? | My kitchen sink is blocked, how do I clear it?
+R | What is dependency injection? | Explain dependency injection
+R | How do I write unit tests in Go? | go unit testing how to
+R | How do I lower my electricity bill? | Ways to spend less on electricity
+R | How do I tail a log file on Linux? | How do I tail a log file on Linux?
+R | How do I make a bootable USB stick? | create bootable usb
+R | What is a foreign key? | What does foreign key mean in a database?
+R | How do I convert a list to a string in Python? | python join list into one string
+R | How do I remove a red wine stain? | I spilled red wine on my shirt, how do I get the stain out?
+R | What is the speed of light? | How fast does light travel?
+R | How do I set up two factor login on Gmail? | turn on 2FA for my Gmail account
+R | How do I generate a random number in C? | random number in C, how?
+R | How do I train a puppy to sit? | What is the way to teach a puppy the sit command?
+R | How do I debug a memory leak in Node? | My Node app leaks memory, how do I find the cause?
+R | How do I prepare for a job interview? | How should I get ready for an interview?
+F | How do I flatten a nested list in Python? | Does it work for tuples as well?
+F | What is the tallest mountain in Africa? | How long does it take to climb it?
+F | How do I add a table of contents in Word? | How do I update it when the headings change?
+F | How do I kill a stuck process on Linux? | What is the difference between SIGTERM and SIGKILL?
+F | How do I write a for loop in Bash? | How do I loop over files instead?
+F | What is the atomic number of iron? | What is the atomic number of copper?
+F | How do I share my screen on Zoom? | Can I share only one window?
+F | How do I split a string by comma in Java? | How do I trim the spaces around each part?
+F | How do I get rid of fruit flies? | Why do they keep coming back?
+F | How do I change the default branch on GitHub? | Does that break open pull requests?
+F | How do I round a number to two decimals in SQL? | How do I round it up instead?
+F | How many ounces are in a cup? | How many cups are in a litre?
+F | How do I connect to a remote MySQL server? | Which firewall port has to be open?
+F | How do I test a REST API? | That worked, thanks. How do I run the tests in CI?
+F | How do I delete a remote git branch? | Can I get it back if I deleted the wrong one?
+F | What causes tides? | Why are there two high tides a day?
+F | How do I create a pivot table in Excel? | How do I refresh it when the data changes?
+F | How do I unclog a kitchen sink? | Is drain cleaner bad for the pipes?
+F | What is dependency injection? | Show it in Java
+F | How do I write unit tests in Go? | How do I measure the coverage?
+F | What is a foreign key? | What happens if I delete the row it points to?
+F | How do I convert a list to a string in Python? | How do I convert it back again?
+F | What is the speed of light? | Is that not the same as the speed of gravity?
+F | How do I generate a random number in C? | Is it safe to use for passwords?
+F | How do I train a puppy to sit? | At what age should I start?
+F | How do I prepare for a job interview? | What if I get a question wrong?
+N | How do I flatten a nested list in Python? | What is a good gift for a new neighbour?
+N | What is the tallest mountain in Africa? | How do I file my taxes?
+N | How do I add a table of contents in Word? | Who invented the telephone?
+N | How do I write a for loop in Bash? | How do I tie a bowline knot?
+N | What is the atomic number of iron? | How often should I iron my curtains?
+N | How do I share my screen on Zoom? | How do I share a Netflix account?
+N | How do I get rid of fruit flies? | Explain recursion with an example
+N | How do I change the default branch on GitHub? | How do I change a bicycle tyre?
+N | How many ounces are in a cup? | Who won the 2018 football World Cup?
+N | How do I block a caller on Android? | Translate where is the station to French
+N | How do I connect to a remote MySQL server? | What is a healthy breakfast?
+N | What is the plural of octopus? | How do I write a Dockerfile?
+N | What causes tides? | What causes inflation?
+N | How do I unclog a kitchen sink? | Give me a workout for beginners
+N | How do I lower my electricity bill? | Why does this function return the wrong value?
+N | How do I tail a log file on Linux? | Who was the first person in space?
+N | What is the speed of light? | How do I light a barbecue?
+N | How do I set up two factor login on Gmail? | How do I factor a quadratic equation?
+N | How do I train a puppy to sit? | How do I train for a marathon?
+N | How do I debug a memory leak in Node? | How do I improve my memory?
