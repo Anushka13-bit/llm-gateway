@@ -64,9 +64,34 @@ PANELS = [
         "Cache hit rate",
         "timeseries",
         "percentunit",
-        24,
+        12,
         f"SELECT {BUCKET}, avg((cache_status = 'hit')::int)::float AS hit_rate {WHERE} "
         "AND cache_status IN ('hit', 'miss') GROUP BY 1 ORDER BY 1",
+    ),
+    (
+        "Frustration rate (messages that ask again)",
+        "timeseries",
+        "percentunit",
+        12,
+        f"SELECT {BUCKET}, avg((EXISTS (SELECT 1 FROM turn_signals s WHERE s.trace_id = requests.trace_id))"
+        f"::int)::float AS frustration {WHERE} AND session_id IS NOT NULL GROUP BY 1 ORDER BY 1",
+    ),
+    (
+        "Interventions by type and outcome",
+        "timeseries",
+        "short",
+        12,
+        f"SELECT {BUCKET}, type || ', ' || coalesce(outcome, 'no reply yet') AS metric, "
+        "count(*) AS interventions FROM interventions WHERE $__timeFilter(created_at) "
+        "GROUP BY 1, 2 ORDER BY 1",
+    ),
+    (
+        "Extra cost of interventions",
+        "timeseries",
+        "currencyUSD",
+        12,
+        f"SELECT {BUCKET}, type AS metric, sum(extra_cost_usd)::float AS extra FROM interventions "
+        "WHERE $__timeFilter(created_at) GROUP BY 1, 2 ORDER BY 1",
     ),
 ]
 

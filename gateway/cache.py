@@ -45,7 +45,6 @@ INSERT = """
 INSERT INTO cache_entries
   (tenant_id, scope, fingerprint, embedding, response, model, tokens_in, tokens_out, expires_at)
 VALUES ($1, $2, $3, $4::text::vector, $5, $6, $7, $8, now() + make_interval(hours => $9))
-RETURNING id
 """
 
 
@@ -166,7 +165,7 @@ class SemanticCache:
 
     async def store(self, tenant_id: int, slot: Slot, model: str, answer: ChatResult) -> int:
         return await self.db.fetchval(
-            INSERT,
+            f"{INSERT} RETURNING id",
             tenant_id,
             slot.scope,
             slot.fingerprint,

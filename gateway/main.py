@@ -14,6 +14,7 @@ from gateway.config import GatewayConfig, Settings, load_config
 from gateway.errors import install_error_handlers
 from gateway.limits import Limiter
 from gateway.providers.registry import build_providers, usable_tiers
+from gateway.recovery import Recovery
 from gateway.routing.breaker import CircuitBreaker
 
 
@@ -37,6 +38,9 @@ def create_app(settings: Settings | None = None, config: GatewayConfig | None = 
         }
         cache_provider = config.cache and state.providers.get(config.cache.provider)
         state.cache = SemanticCache(config.cache, cache_provider, state.db) if cache_provider else None
+        state.recovery = (
+            Recovery(config.recovery, state.limiter, state.db, state.cache) if config.recovery else None
+        )
         cleaner = asyncio.create_task(clean_forever(state.db))
         yield
         cleaner.cancel()

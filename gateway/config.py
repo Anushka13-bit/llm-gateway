@@ -105,6 +105,47 @@ class CacheConfig(Strict):
     timeout_s: float = 0.5
 
 
+class RecoveryPolicy(Strict):
+    """What may be done when a user asks the same thing again. Can differ per tenant."""
+
+    enabled: bool = True
+    # 0: skip and evict the cached answer. 1: stronger tier. 2: rewrite the prompt. 3: ask one question back.
+    max_level: int = Field(default=2, ge=0, le=3)
+    escalate_above: float = 0.5
+    rewrite_above: float = 0.7
+    # Per conversation. Level 0 is not counted.
+    max_interventions: int = Field(default=3, ge=0)
+    max_extra_usd: Decimal = Field(default=Decimal("0.25"), ge=0)
+
+
+class SignalWeights(Strict):
+    """How much each sign of a failed answer adds to the score. See evals/recovery/tune.py."""
+
+    similar: float = 0.45
+    complaint: float = 0.55
+    quick: float = 0.15
+    repeat: float = 0.2
+
+
+class RecoveryConfig(RecoveryPolicy):
+    # Weakest tier first. Level 1 moves one step up. The first usable tier does the rewriting.
+    ladder: list[str] = Field(min_length=1)
+    # Cosine similarity that counts as the same question. Depends on the embedding model of the cache.
+    # While it is null, only exact repeats and complaints count.
+    similarity: float | None = Field(default=None, gt=0, le=1)
+    # Asking again within this many seconds of the answer is a (weak) sign that it was not useful.
+    quick_s: float = 60
+    # A conversation is forgotten after this long without a message.
+    window_s: int = Field(default=600, gt=0)
+    weights: SignalWeights = SignalWeights()
+    # Tenant name to the settings that differ.
+    tenants: dict[str, RecoveryPolicy] = {}
+
+    def policy(self, tenant: str) -> RecoveryPolicy:
+        own = self.tenants.get(tenant)
+        return self.model_copy(update=own.model_dump(exclude_unset=True)) if own else self
+
+
 class GatewayConfig(Strict):
     providers: dict[str, ProviderConfig]
     models: dict[str, Tier]
@@ -115,6 +156,8 @@ class GatewayConfig(Strict):
     guardrails: Guardrails = Guardrails()
     # Off when missing.
     cache: CacheConfig | None = None
+    # Off when missing.
+    recovery: RecoveryConfig | None = None
 
     @model_validator(mode="after")
     def backends_exist(self):
@@ -128,6 +171,8 @@ class GatewayConfig(Strict):
                 targets |= {self.auto.cascade.cheap, self.auto.cascade.strong}
             if unknown := targets - set(self.models):
                 raise ValueError(f"auto routing uses unknown models: {', '.join(sorted(unknown))}")
+        if self.recovery and (unknown := set(self.recovery.ladder) - set(self.models)):
+            raise ValueError(f"recovery.ladder uses unknown models: {', '.join(sorted(unknown))}")
         if self.cache:
             source = self.providers.get(self.cache.provider)
             if source is None or source.type != "openai_compat":

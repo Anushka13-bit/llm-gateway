@@ -1,21 +1,28 @@
 import asyncio
+import logging
+from decimal import Decimal
+from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
 
 from gateway import guardrails, sse
-from gateway.auth import Auth, authenticate
+from gateway.auth import DB_ERRORS, Auth, authenticate
 from gateway.cache import Hit, skip_reason
 from gateway.call import Call
 from gateway.config import Backend
 from gateway.cost import cost_usd, estimate_prompt, estimate_tokens
 from gateway.errors import GatewayError
 from gateway.providers.base import ProviderError
+from gateway.recovery import REWRITE_TOKENS, SAVE_FEEDBACK, Step, rewrite_request
 from gateway.routing.cascade import escalate
 from gateway.routing.router import choose_alias, complete, first_success
-from gateway.schemas import ChatRequest, ChatResult, StreamEvent, parse_chat_request
+from gateway.schemas import ChatRequest, ChatResult, Message, StreamEvent, parse_chat_request
 
 router = APIRouter()
+log = logging.getLogger("gateway")
 
 
 def as_gateway_error(exc: ProviderError) -> GatewayError:
@@ -40,8 +47,7 @@ async def models(request: Request, auth: Auth = Depends(authenticate)):
 async def chat(request: Request, auth: Auth = Depends(authenticate)):
     call = Call(request.app.state, auth, request.state.started)
     try:
-        bypass = request.headers.get("x-cache", "").lower() == "bypass"
-        return await handle(call, await request.body(), bypass)
+        return await handle(call, await request.body(), request.headers)
     except GatewayError as exc:
         call.finish("rejected" if exc.status < 500 else "error", exc.status, exc.code)
         exc.headers |= call.headers
@@ -51,7 +57,7 @@ async def chat(request: Request, auth: Auth = Depends(authenticate)):
         raise
 
 
-async def handle(call: Call, raw: bytes, bypass_cache: bool):
+async def handle(call: Call, raw: bytes, headers):
     state = call.state
     with call.trace.span("rate_limit"):
         await state.limiter.check_requests(call.auth)
@@ -70,16 +76,22 @@ async def handle(call: Call, raw: bytes, bypass_cache: bool):
         call.flag("possible-injection")
     call.keep_prompt(req.messages, redacted=True)
     alias, backends, strong = route(call, req)
+    call.tier = alias
     req.max_tokens = req.max_tokens or state.config.default_max_tokens
+    if state.recovery:
+        session, user = headers.get("x-session-id"), headers.get("x-user-id") or req.user
+        call.recovery = await state.recovery.check(call, req, session, user)
     if state.cache:
         # Placeholders hide what was asked: "[CARD]" stands for any card. Suspicious prompts could
         # plant a bad answer for others.
         unsafe = "redacted" if checks["pii"] else "flagged" if checks["flagged"] else None
-        skip = "bypass" if bypass_cache else unsafe
+        skip = "bypass" if headers.get("x-cache", "").lower() == "bypass" else unsafe
         hit = await find_cached(call, req, alias, backends + strong, skip)
         if hit:
-            return serve_cached(call, req, hit)
-    await hold_budget(call, req, backends, strong)
+            return await serve_cached(call, req, hit)
+    step = await hold_budget(call, req, alias, backends, strong)
+    if step:
+        call.tier, backends, strong = step.alias, step.backends, []
 
     async def open_stream(backend: Backend, attempt: int) -> UpstreamStream:
         # Headers are sent with the first chunk, so falling back is only possible until then.
@@ -91,6 +103,10 @@ async def handle(call: Call, raw: bytes, bypass_cache: bool):
     deadline = asyncio.get_running_loop().time() + state.config.resilience.deadline_s
     try:
         async with asyncio.timeout_at(deadline):
+            if step and step.level == 2:
+                await rewrite(call, req, step)
+            elif step:
+                req.messages = step.messages
             if req.stream:
                 backend, reply = await first_success(call, backends, open_stream)
             else:
@@ -102,13 +118,15 @@ async def handle(call: Call, raw: bytes, bypass_cache: bool):
         raise GatewayError(504, "No provider answered in time", "deadline_exceeded") from exc
     if strong and backend not in strong:
         backend, reply = await escalate(call, req, strong, backend, reply, deadline)
+    if backend in strong:
+        call.tier = state.config.auto.cascade.strong
     call.headers["X-Gateway-Model"] = backend.model
 
     if req.stream:
         # The generator may never start if the client is already gone, so closing is the response's job.
         return sse.SSEResponse(stream_body(call, req, reply), call.headers, on_close=reply.on_close)
     check_output(call, req, reply)
-    store_answer(call, req, backend, reply)
+    await keep_answer(call, req, backend, reply)
     call.headers["X-Gateway-Cost-USD"] = f"{call.cost:.8f}"
     call.finish("ok", 200)
     return JSONResponse(sse.full_response(call.completion_id, req.model, reply), headers=call.headers)
@@ -116,46 +134,62 @@ async def handle(call: Call, raw: bytes, bypass_cache: bool):
 
 async def find_cached(call: Call, req: ChatRequest, alias: str, backends: list, skip: str | None):
     """The cached answer, or None. On a miss, remembers where this answer should be stored."""
-    cache = call.state.cache
+    cache, check = call.state.cache, call.recovery
     skip = skip or skip_reason(req)
     hit = None
+    if check and check.reask:
+        if not skip or check.evicted:
+            call.intervene(0, f"score {check.score:.2f}")
+        if not skip:
+            skip, check.skipped_hit = "reask", check.evicted
     with call.trace.span("cache_lookup") as attrs:
         if skip:
             status, attrs["reason"] = "skip", skip
         else:
             scope = cache.scope(req, alias, backends)
             text = req.messages[-1].content
-            if vector := await cache.embed(text, attrs):
+            if check and check.question.vector and check.question.text == text:
+                vector = check.question.vector
+            else:
+                vector = await cache.embed(text, attrs)
+            if vector:
                 hit, call.cache_slot = await cache.lookup(call.auth.tenant_id, scope, text, vector, attrs)
+            if hit and check and await call.state.recovery.same_entry(call, check, hit.entry_id):
+                # The cache is about to repeat the answer this conversation is asking to replace.
+                hit = call.cache_slot = None
+                attrs["reason"], check.skipped_hit = "reask", check.evicted
+                call.intervene(0, "the cache matched the rejected answer")
             status = "hit" if hit else "miss"
         attrs["status"] = status
     call.row["cache_status"] = call.headers["X-Gateway-Cache"] = status
     return hit
 
 
-def serve_cached(call: Call, req: ChatRequest, hit: Hit):
+async def serve_cached(call: Call, req: ChatRequest, hit: Hit):
     call.state.background.spawn(call.state.cache.count_hit(hit.entry_id))
     call.row["model_used"] = call.headers["X-Gateway-Model"] = hit.model
     call.answer = hit.result.text
     if req.stream:
         return sse.SSEResponse(
-            replay(call, req, hit.result),
+            replay(call, req, hit),
             call.headers,
             on_close=lambda: call.finish("cancelled", 200, "client_disconnected"),
         )
+    await remember_turn(call, hit.entry_id)
     call.headers["X-Gateway-Cost-USD"] = f"{call.cost:.8f}"
     call.finish("ok", 200)
     return JSONResponse(sse.full_response(call.completion_id, req.model, hit.result), headers=call.headers)
 
 
-async def replay(call: Call, req: ChatRequest, result: ChatResult):
+async def replay(call: Call, req: ChatRequest, hit: Hit):
     def chunk(delta: dict) -> str:
         return sse.event(sse.chunk(call.completion_id, req.model, delta))
 
     yield chunk({"role": "assistant", "content": ""})
-    for piece in sse.pieces(result.text):
+    for piece in sse.pieces(hit.result.text):
         yield chunk({"content": piece})
-    for part in stream_end(call, req, result):
+    await remember_turn(call, hit.entry_id)
+    for part in stream_end(call, req, hit.result):
         yield part
 
 
@@ -169,8 +203,33 @@ def stream_end(call: Call, req: ChatRequest, result: ChatResult):
     yield sse.DONE
 
 
-def store_answer(call: Call, req: ChatRequest, backend: Backend, answer: ChatResult) -> None:
-    """Keep a complete, usable answer. Truncated, empty or invalid ones are never stored."""
+async def keep_answer(call: Call, req: ChatRequest, backend: Backend, answer: ChatResult) -> None:
+    """Cache the answer if it may be reused, and add the turn to the conversation."""
+    store = store_answer(call, req, backend, answer)
+    if not call.recovery:
+        if store:
+            call.state.background.spawn(store)
+        return
+    # Stored before the reply ends, so that a complaint about this answer can always find its entry.
+    entry_id = None
+    if store:
+        try:
+            entry_id = await store
+        except DB_ERRORS as exc:
+            log.warning("answer not cached: %s", type(exc).__name__)
+    await remember_turn(call, entry_id)
+
+
+async def remember_turn(call: Call, entry_id: int | None) -> None:
+    if call.recovery:
+        await call.state.recovery.remember(call.recovery, call.trace_id, call.tier, entry_id)
+
+
+def store_answer(call: Call, req: ChatRequest, backend: Backend, answer: ChatResult):
+    """The pending write of a complete, usable answer, or None.
+
+    Truncated, empty or invalid ones are never stored.
+    """
     if not call.cache_slot or answer.finish_reason != "stop" or not answer.text.strip():
         return
     if req.wants_json and not guardrails.valid_json(req, answer.text):
@@ -178,8 +237,7 @@ def store_answer(call: Call, req: ChatRequest, backend: Backend, answer: ChatRes
     # Streamed answers were not cleaned on the way out, so clean them before others can see them.
     text, _ = guardrails.clean_output(call.state.config.guardrails, answer.text)
     clean = ChatResult(text, answer.tokens_in, answer.tokens_out)
-    store = call.state.cache.store(call.auth.tenant_id, call.cache_slot, backend.model, clean)
-    call.state.background.spawn(store)
+    return call.state.cache.store(call.auth.tenant_id, call.cache_slot, backend.model, clean)
 
 
 def route(call: Call, req: ChatRequest) -> tuple[str, list[Backend], list[Backend]]:
@@ -215,14 +273,76 @@ def check_output(call: Call, req: ChatRequest, reply: ChatResult) -> None:
     call.answer = reply.text
 
 
-async def hold_budget(call: Call, req: ChatRequest, *stages: list[Backend]) -> None:
-    """Reserve the most this could cost: every stage at the most expensive backend that might answer."""
+async def hold_budget(
+    call: Call, req: ChatRequest, alias: str, backends: list[Backend], strong: list[Backend]
+) -> Step | None:
+    """Reserve the most this could cost: every stage at the most expensive backend that might answer.
+
+    Returns the recovery step to take, if the user is asking again and the caps and the budget allow one.
+    """
+    limiter = call.state.limiter
     prompt = estimate_prompt(req.messages)
-    worst = sum(max(cost_usd(b.price, prompt, req.max_tokens) for b in stage) for stage in stages if stage)
-    with call.trace.span("budget", reserved_usd=worst):
-        await call.state.limiter.check_tokens(call.auth, prompt)
+    plain = worst_cost(backends, prompt, req.max_tokens) + worst_cost(strong, prompt, req.max_tokens)
+    with call.trace.span("budget", reserved_usd=plain) as attrs:
+        await limiter.check_tokens(call.auth, prompt)
         call.tokens_held = prompt
-        call.hold = await call.state.limiter.reserve(call.auth, worst)
+        if call.recovery and call.recovery.reask:
+            call.recovery.base = backends[0]
+            if step := await hold_for_step(call, req, alias, plain, attrs):
+                return step
+        call.hold = await limiter.reserve(call.auth, plain)
+    return None
+
+
+def worst_cost(stage: list[Backend], tokens_in: int, tokens_out: int) -> Decimal:
+    return max((cost_usd(b.price, tokens_in, tokens_out) for b in stage), default=Decimal(0))
+
+
+async def hold_for_step(call: Call, req: ChatRequest, alias: str, plain: Decimal, attrs: dict) -> Step | None:
+    """Pick the recovery step and reserve for it. None means: answer in the ordinary way."""
+    recovery, check = call.state.recovery, call.recovery
+
+    def may_use(tier: str) -> bool:
+        return req.model == "auto" or call.auth.may_use(tier)
+
+    step = check.plan(recovery.cfg, req, alias, call.state.tiers, may_use)
+    if not step:
+        return None
+    total = worst_cost(step.backends, step.prompt_tokens, req.max_tokens)
+    total += worst_cost(step.rewriters, step.prompt_tokens, REWRITE_TOKENS)
+    if not await recovery.claim(check, total - plain):
+        attrs["recovery"] = "conversation cap reached"
+        return None
+    try:
+        call.hold = await call.state.limiter.reserve(call.auth, total)
+    except GatewayError as exc:
+        if exc.status != 402:
+            raise
+        # An ordinary answer that fits the budget beats no answer at all.
+        await recovery.settle(check, -1, Decimal(0))
+        attrs["recovery"] = "over budget"
+        return None
+    attrs["reserved_usd"] = total
+    call.intervene(step.level, step.reason)
+    return step
+
+
+async def rewrite(call: Call, req: ChatRequest, step: Step) -> None:
+    """Merge the failed attempts into one request. If that does not work out, only the tier changes."""
+    with call.trace.span("rewrite", attempts=len(step.attempts)) as attrs:
+        try:
+            async with asyncio.timeout(call.state.config.resilience.deadline_s / 3):
+                _, reply = await complete(call, rewrite_request(step), step.rewriters)
+        except (ProviderError, GatewayError, TimeoutError) as exc:
+            attrs["failed"] = type(exc).__name__
+        else:
+            call.recovery.side_tokens = reply.tokens_in, reply.tokens_out
+            if reply.finish_reason == "stop" and reply.text.strip():
+                req.messages = [*step.messages, Message(role="user", content=reply.text.strip())]
+                return
+            attrs["failed"] = "unusable"
+    changed_tier = call.recovery.base not in step.backends
+    call.intervene(int(changed_tier), f"{step.reason}, rewrite failed")
 
 
 class UpstreamStream:
@@ -303,7 +423,7 @@ async def stream_body(call: Call, req: ChatRequest, stream: UpstreamStream):
         if req.wants_json:
             call.trace.add("output_check", 0, valid_json=guardrails.valid_json(req, stream.text))
         result = ChatResult(stream.text, stream.tokens_in, stream.tokens_out, stream.finish_reason)
-        store_answer(call, req, stream.backend, result)
+        await keep_answer(call, req, stream.backend, result)
         for part in stream_end(call, req, result):
             yield part
     except ProviderError as exc:
@@ -314,3 +434,19 @@ async def stream_body(call: Call, req: ChatRequest, stream: UpstreamStream):
         yield sse.event(error.body())
     finally:
         await stream.events.aclose()
+
+
+class Feedback(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    trace_id: UUID
+    rating: Literal["up", "down"]
+
+
+@router.post("/v1/feedback")
+async def feedback(body: Feedback, request: Request, auth: Auth = Depends(authenticate)):
+    """Rate an answer. Another tenant's trace looks the same as one that does not exist."""
+    saved = await request.app.state.db.fetchval(SAVE_FEEDBACK, body.trace_id, auth.tenant_id, body.rating)
+    if not saved:
+        raise GatewayError(404, "No such trace", "trace_not_found")
+    return {"trace_id": str(body.trace_id), "rating": body.rating}
