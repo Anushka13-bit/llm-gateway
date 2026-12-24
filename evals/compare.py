@@ -231,7 +231,7 @@ async def main(argv: list[str] | None = None) -> str:
     parser.add_argument("--concurrency", type=int, default=4)
     args = parser.parse_args(argv)
     if not args.cap.is_finite() or args.cap < 0:
-        raise EvalError("--cap must be a positive amount")
+        raise EvalError("--cap cannot be negative")
     configs = pick(args.configs)
     pairs = [tuple(p.split(":")) for p in args.pairs.split(",") if p]
     names = {c.name for c in configs}
