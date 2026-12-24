@@ -1,3 +1,4 @@
+import asyncio
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -9,7 +10,7 @@ from pydantic import ValidationError
 
 from evals.recovery.simulate import ScriptedModels, goals, mock_config, run_setup
 from gateway.config import GatewayConfig, RecoveryConfig, Settings
-from gateway.recovery import CLARIFY, REWRITE, Check, Question
+from gateway.recovery import CLARIFY, REWRITE, Check, Question, Recovery
 from tests.conftest import DATABASE_URL, REDIS_URL, backend, base_config, eventually, request_row, seen, sql
 from tests.test_cache import CACHE, QUESTION, REWORDED, entries
 from tests.test_limits import DEAD_REDIS, set_budget, settled
@@ -183,6 +184,21 @@ def test_complaint_moves_to_the_stronger_tier(start, mock, stream):
     assert saved["extra_cost_usd"] == row["cost_usd"] * 9 / 10
     assert (saved["level"], saved["outcome"]) == (1, "resolved")
     settled(client, sum(request_row(r)["cost_usd"] for r in (first, second, third)))
+
+
+def test_outcome_is_kept_when_the_next_message_is_saved_first(start, monkeypatch):
+    settle = Recovery.settle
+
+    async def slow(self, check, *args):
+        if check.level:
+            await asyncio.sleep(0.4)
+        return await settle(self, check, *args)
+
+    monkeypatch.setattr(Recovery, "settle", slow)
+    client = start()
+    talk(client, QUESTION, NO, "How many people live there?")
+    [saved] = eventually(lambda: [i for i in interventions(client) if i["outcome"]])
+    assert saved["outcome"] == "resolved"
 
 
 def test_key_limits_also_limit_escalation(start, make_client, mock):

@@ -4,6 +4,7 @@ Active only when the client identifies the conversation. Nothing the user wrote 
 embeddings, hashes and ids until the conversation goes quiet, and Postgres holds scores and outcomes.
 """
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -433,10 +434,6 @@ class Recovery:
                 SAVE_CONVERSATION, conversation, tenant, check.ref, check.attempt, check.score, status
             )
             await conn.executemany(SAVE_SIGNAL, signals)
-            if check.turns:
-                last = check.turns[-1]
-                outcome = "repeated" if check.rejected is last else "resolved"
-                await conn.execute(SET_OUTCOME, uuid.UUID(last["trace"]), tenant, outcome)
             if check.level is not None and answered:
                 await conn.execute(
                     SAVE_INTERVENTION,
@@ -448,3 +445,14 @@ class Recovery:
                     check.reason,
                     extra,
                 )
+        if not check.turns:
+            return
+        last = check.turns[-1]
+        outcome = "repeated" if check.rejected is last else "resolved"
+        # The last turn is also saved in the background, maybe by another gateway, so its row can be late.
+        # Only a turn that was itself a re-ask can have one.
+        for wait in (0.1, 0.4, 1.5, 0) if last["tried"] else (0,):
+            done = await self.db.execute(SET_OUTCOME, uuid.UUID(last["trace"]), tenant, outcome)
+            if done != "UPDATE 0":
+                return
+            await asyncio.sleep(wait)
