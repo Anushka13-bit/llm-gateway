@@ -51,7 +51,9 @@ class Trace:
     @staticmethod
     def _elapsed(span: dict) -> float:
         # A span still open (the client left mid-stream) counts up to now.
-        return span.get("duration_ms") or (time.perf_counter() - span["started"]) * 1000
+        if "duration_ms" in span:
+            return span["duration_ms"]
+        return (time.perf_counter() - span["started"]) * 1000
 
     def total_ms(self, name: str) -> float | None:
         durations = [self._elapsed(s) for s in self.spans if s["name"] == name]

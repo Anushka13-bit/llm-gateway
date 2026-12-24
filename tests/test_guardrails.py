@@ -95,6 +95,17 @@ def test_invalid_json_is_flagged(client, mock):
     assert response.headers["x-gateway-flags"] == "invalid-json"
 
 
+@pytest.mark.parametrize("reply", ["not json", '{"a": 1}'])
+def test_streamed_json_is_checked_and_completes(client, mock, reply):
+    mock.put("/control/mock-small", json={"reply": reply})
+    response = client.chat(stream=True, response_format={"type": "json_object"})
+    assert response.text.endswith("data: [DONE]\n\n")
+    row = request_row(response)
+    query = "SELECT attributes->>'valid_json' AS ok FROM spans WHERE trace_id = $1 AND name = 'output_check'"
+    assert row["status"] == "ok"
+    assert sql(query, row["trace_id"])[0]["ok"] == str(reply != "not json").lower()
+
+
 def payload(response):
     trace = request_row(response)["trace_id"]
     rows = sql("SELECT messages::text AS messages, response FROM request_payloads WHERE trace_id = $1", trace)
