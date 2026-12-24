@@ -21,6 +21,17 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
       retries: 30
+  grafana:
+    image: grafana/grafana:12.4.18
+    environment:
+      POSTGRES_PASSWORD: gateway
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ./dashboard/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./dashboard/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      postgres: {condition: service_healthy}
 
 volumes:
   pgdata:

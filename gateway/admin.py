@@ -1,0 +1,60 @@
+import json
+import secrets
+from datetime import datetime
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, Request
+
+from gateway.errors import GatewayError
+
+
+async def require_admin(request: Request) -> None:
+    given = request.headers.get("x-admin-token", "").encode()
+    if not secrets.compare_digest(given, request.app.state.settings.admin_token.encode()):
+        raise GatewayError(401, "Admin token required", "admin_token_required")
+
+
+router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
+
+
+@router.get("/requests")
+async def list_requests(
+    request: Request,
+    tenant_id: int | None = None,
+    status: str | None = None,
+    model: str | None = None,
+    before: datetime | None = None,
+    limit: int = Query(50, ge=1, le=500),
+):
+    rows = await request.app.state.db.fetch(
+        """
+        SELECT r.*, t.name AS tenant FROM requests r JOIN tenants t ON t.id = r.tenant_id
+        WHERE ($1::int IS NULL OR r.tenant_id = $1) AND ($2::text IS NULL OR r.status = $2)
+          AND ($3::text IS NULL OR $3 IN (r.model_requested, r.model_used))
+          AND ($4::timestamptz IS NULL OR r.created_at < $4)
+        ORDER BY r.created_at DESC LIMIT $5
+        """,
+        tenant_id,
+        status,
+        model,
+        before,
+        limit,
+    )
+    return {"requests": [dict(r) for r in rows]}
+
+
+@router.get("/traces/{trace_id}")
+async def get_trace(trace_id: UUID, request: Request):
+    db = request.app.state.db
+    row = await db.fetchrow("SELECT * FROM requests WHERE trace_id = $1", trace_id)
+    if row is None:
+        raise GatewayError(404, "No such trace", "trace_not_found")
+    spans = await db.fetch(
+        "SELECT seq, parent_seq, name, start_ts, duration_ms, attributes FROM spans "
+        "WHERE trace_id = $1 ORDER BY seq",
+        trace_id,
+    )
+    return {
+        "request": dict(row),
+        "spans": [dict(s) | {"attributes": json.loads(s["attributes"])} for s in spans],
+    }

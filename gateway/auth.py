@@ -1,5 +1,6 @@
 import hashlib
 import secrets
+import time
 from dataclasses import dataclass
 
 import asyncpg
@@ -37,6 +38,7 @@ WHERE k.key_hash = $1 AND k.revoked_at IS NULL
 
 
 async def authenticate(request: Request) -> Auth:
+    request.state.started = time.perf_counter()
     scheme, _, raw = request.headers.get("authorization", "").partition(" ")
     if scheme.lower() != "bearer" or not raw:
         raise GatewayError(401, "Missing API key. Send 'Authorization: Bearer gw-...'", "missing_api_key")

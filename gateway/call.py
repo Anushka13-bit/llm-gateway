@@ -1,33 +1,42 @@
 import time
 import uuid
+from decimal import Decimal
 
 from gateway.auth import Auth
+from gateway.config import Backend
+from gateway.cost import cost_usd
+from gateway.tracing import Trace
 
 COLUMNS = (
     "trace_id tenant_id key_id model_requested model_used backend tokens_in tokens_out usage_estimated "
     "cost_usd latency_ms upstream_ms status http_status stream cache_status session_id intervention error"
 ).split()
-INSERT = (
+INSERT_REQUEST = (
     f"INSERT INTO requests ({', '.join(COLUMNS)}) "
     f"VALUES ({', '.join(f'${i}' for i in range(1, len(COLUMNS) + 1))})"
 )
-DEFAULTS = {
-    "usage_estimated": False,
-    "cost_usd": 0,
-    "stream": False,
-    "cache_status": "none",
-    "intervention": "none",
-}
+INSERT_SPAN = """
+INSERT INTO spans (trace_id, seq, parent_seq, name, start_ts, duration_ms, attributes)
+VALUES ($1, $2, $3, $4, $5, $6, $7::text::jsonb)
+"""
 
 
 class Call:
     """One client request: what we know about it, and the promise that it is logged exactly once."""
 
-    def __init__(self, state, auth: Auth):
-        self.state, self.auth = state, auth
+    def __init__(self, state, auth: Auth, started: float):
+        self.state, self.auth, self.started = state, auth, started
         self.trace_id = uuid.uuid4()
-        self.started = time.perf_counter()
-        self.row = DEFAULTS | {"trace_id": self.trace_id, "tenant_id": auth.tenant_id, "key_id": auth.key_id}
+        self.trace = Trace()
+        self.trace.add("auth", (time.perf_counter() - started) * 1000, tenant=auth.tenant)
+        self.cost = Decimal(0)
+        self.tokens_in = self.tokens_out = 0
+        self.row = {
+            "usage_estimated": False,
+            "stream": False,
+            "cache_status": "none",
+            "intervention": "none",
+        }
         self.headers = {"X-Trace-Id": str(self.trace_id)}
         self.finished = False
 
@@ -35,11 +44,34 @@ class Call:
     def completion_id(self) -> str:
         return f"chatcmpl-{self.trace_id.hex}"
 
+    def charge(self, backend: Backend, tokens_in: int, tokens_out: int, estimated: bool = False) -> None:
+        """Add the cost of one upstream answer. A request can have several."""
+        self.cost += cost_usd(backend.price, tokens_in, tokens_out)
+        self.tokens_in += tokens_in
+        self.tokens_out += tokens_out
+        self.row["usage_estimated"] = self.row["usage_estimated"] or estimated
+
     def finish(self, status: str, http_status: int, error: str | None = None) -> None:
         """Synchronous on purpose: it must work when the client has gone and awaiting is not safe."""
         if self.finished:
             return
         self.finished = True
-        latency_ms = (time.perf_counter() - self.started) * 1000
-        self.row |= {"status": status, "http_status": http_status, "error": error, "latency_ms": latency_ms}
-        self.state.background.spawn(self.state.db.execute(INSERT, *(self.row.get(c) for c in COLUMNS)))
+        self.row |= {
+            "trace_id": self.trace_id,
+            "tenant_id": self.auth.tenant_id,
+            "key_id": self.auth.key_id,
+            "tokens_in": self.tokens_in,
+            "tokens_out": self.tokens_out,
+            "cost_usd": self.cost,
+            "latency_ms": (time.perf_counter() - self.started) * 1000,
+            "upstream_ms": self.trace.total_ms("provider_call"),
+            "status": status,
+            "http_status": http_status,
+            "error": error,
+        }
+        self.state.background.spawn(self.save(self.trace.rows(self.trace_id)))
+
+    async def save(self, spans: list[tuple]) -> None:
+        async with self.state.db.acquire() as conn, conn.transaction():
+            await conn.execute(INSERT_REQUEST, *(self.row.get(c) for c in COLUMNS))
+            await conn.executemany(INSERT_SPAN, spans)

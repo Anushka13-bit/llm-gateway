@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 import asyncpg
 from fastapi import FastAPI
 
-from gateway import chat
+from gateway import admin, chat
 from gateway.background import Background
 from gateway.config import GatewayConfig, Settings, load_config
 from gateway.errors import install_error_handlers
@@ -33,6 +33,7 @@ def create_app(settings: Settings | None = None, config: GatewayConfig | None = 
     app = FastAPI(title="LLM Gateway", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     install_error_handlers(app)
     app.include_router(chat.router)
+    app.include_router(admin.router)
 
     @app.get("/health")
     async def health():
