@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request explorer</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#d5d8dd, #3a3f47); --bar: light-dark(#2f6fd0, #6ea3f5); }
+  body { font: 14px/1.45 system-ui, sans-serif; margin: 1.5rem; }
+  h1 { font-size: 1.3rem; } h2 { font-size: 1.05rem; overflow-wrap: anywhere; }
+  form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
+  label { display: grid; gap: .2rem; }
+  input, select, button { font: inherit; padding: .3rem .5rem; }
+  .scroll { overflow-x: auto; margin-top: 1rem; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border-bottom: 1px solid var(--line); padding: .35rem .6rem; text-align: left; vertical-align: top; }
+  td { font-variant-numeric: tabular-nums; }
+  pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .track { width: 14rem; }
+  .bar { height: .7rem; min-width: 2px; background: var(--bar); }
+  [aria-current] { outline: 2px solid var(--bar); }
+</style>
+</head>
+<body>
+<h1>Request explorer</h1>
+<form id="search">
+  <label>Admin token <input id="token" type="password" autocomplete="off" required></label>
+  <label>Tenant ID <input id="tenant_id" type="number" min="1"></label>
+  <label>Status
+    <select id="status"><option value="">any</option><option>ok</option><option>rejected</option><option>error</option><option>cancelled</option></select>
+  </label>
+  <label>Model or alias <input id="model"></label>
+  <label>Rows <input id="limit" type="number" min="1" max="500" value="50"></label>
+  <button>Search</button>
+</form>
+<p id="message" role="status">The token stays in this page's memory. Reloading the page forgets it.</p>
+<div class="scroll" id="requests"></div>
+<button id="older" type="button" hidden>Older requests</button>
+<section id="trace" tabindex="-1" aria-live="polite"></section>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const FILTERS = ["tenant_id", "status", "model", "limit"];
+const COLUMNS = ["created_at", "tenant", "model_requested", "model_used", "status", "http_status", "error",
+  "cache_status", "tokens_in", "tokens_out", "cost_usd", "latency_ms"];
+let shown = {}, last = null;
+
+// Values come from clients, so they are only ever inserted as text.
+function make(tag, text, ...children) {
+  const node = document.createElement(tag);
+  if (text !== null && text !== undefined) node.textContent = text;
+  node.append(...children);
+  return node;
+}
+function row(tag, cells) {
+  return make("tr", null, ...cells.map(c => c instanceof Node ? make(tag, null, c) : make(tag, c)));
+}
+function show(name, value) {
+  if (value === null) return "";
+  if (name === "latency_ms") return value.toFixed(1);
+  // Small amounts would otherwise be shown as 1.5e-7.
+  if (name === "cost_usd") return Number(value).toFixed(8);
+  return String(value);
+}
+async function get(path) {
+  const response = await fetch(path, {headers: {"X-Admin-Token": $("token").value}, cache: "no-store"});
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error.message);
+  return body;
+}
+async function guarded(action) {
+  try { await action(); } catch (error) { $("message").textContent = "Failed: " + error.message; }
+}
+
+async function list(before) {
+  const query = new URLSearchParams(shown);
+  if (before) query.set("before", before);
+  const {requests} = await get("/admin/requests?" + query);
+  const head = make("thead", null, row("th", [...COLUMNS, "trace"]));
+  const body = make("tbody", null, ...requests.map(r => {
+    const open = make("button", "Open");
+    open.type = "button";
+    open.setAttribute("aria-label", "Open trace " + r.trace_id);
+    open.onclick = () => guarded(async () => {
+      await trace(r.trace_id);
+      document.querySelector("tr[aria-current]")?.removeAttribute("aria-current");
+      open.closest("tr").setAttribute("aria-current", "true");
+    });
+    return row("td", [...COLUMNS.map(c => show(c, r[c])), open]);
+  }));
+  $("requests").replaceChildren(make("table", null, head, body));
+  $("trace").replaceChildren();
+  $("message").textContent = requests.length ? requests.length + " requests" : "No requests match.";
+  last = requests.at(-1)?.created_at;
+  $("older").hidden = requests.length < Number(shown.limit || 50);
+}
+
+async function trace(id) {
+  const {request, spans} = await get("/admin/traces/" + encodeURIComponent(id));
+  const start = Math.min(...spans.map(s => Date.parse(s.start_ts)));
+  const total = Math.max(1, ...spans.map(s => Date.parse(s.start_ts) - start + s.duration_ms));
+  const depth = {};
+  const rows = spans.map(s => {
+    depth[s.seq] = s.parent_seq === null ? 0 : (depth[s.parent_seq] ?? 0) + 1;
+    const bar = make("div");
+    bar.className = "bar";
+    bar.style.marginLeft = 100 * (Date.parse(s.start_ts) - start) / total + "%";
+    bar.style.width = 100 * s.duration_ms / total + "%";
+    const track = make("div", null, bar);
+    track.className = "track";
+    const attributes = make("pre", JSON.stringify(s.attributes, null, 1));
+    return row("td", ["\u2003".repeat(depth[s.seq]) + s.name, s.duration_ms.toFixed(1), track, attributes]);
+  });
+  const facts = Object.entries(request).map(([name, value]) => row("td", [name, show(name, value)]));
+  const table = make("table", null, make("thead", null, row("th", ["span", "ms", "when", "attributes"])),
+    make("tbody", null, ...rows));
+  $("trace").replaceChildren(make("h2", "Trace " + id), table, make("h2", "Request"),
+    make("table", null, make("tbody", null, ...facts)));
+  $("trace").focus();
+}
+
+$("search").onsubmit = event => {
+  event.preventDefault();
+  shown = Object.fromEntries(FILTERS.map(f => [f, $(f).value.trim()]).filter(([, value]) => value));
+  guarded(() => list());
+};
+$("older").onclick = () => guarded(() => list(last));
+</script>
+</body>
+</html>
