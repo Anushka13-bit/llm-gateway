@@ -12,12 +12,20 @@ models:
     backends:
       - {provider: ollama, model: "mistral:latest", price: {input: 0, output: 0}}
       - {provider: anthropic, model: claude-haiku-5-5, price: {input: 0.10, output: 0.50}}
+  # `fast` without the free local model. The evals use it, because a $0 price makes any saving look good.
+  fast-hosted:
+    backends:
+      - {provider: anthropic, model: claude-haiku-5-5, price: {input: 0.10, output: 0.50}}
   balanced:
     backends:
       - {provider: anthropic, model: claude-sonnet-5-6, price: {input: 2, output: 10}}
   best:
     backends:
       - {provider: anthropic, model: claude-opus-5-6, price: {input: 4, output: 20}}
+  # For evals. The judge must come from another family than the models it judges, so not Claude:
+  # judge:
+  #   backends:
+  #     - {provider: hosted_b, model: <model>, price: {input: <usd>, output: <usd>}}
 
 auto:
   rules:

@@ -6,3 +6,4 @@ __pycache__/
 .models/
 .DS_Store
 evals/results/*.local.json
+evals/results/*.local/
