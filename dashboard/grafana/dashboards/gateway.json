@@ -279,6 +279,40 @@
           "rawSql": "SELECT $__timeGroupAlias(created_at, $__interval), status AS metric, count(*) AS requests FROM requests WHERE $__timeFilter(created_at) GROUP BY 1, 2 ORDER BY 1"
         }
       ]
+    },
+    {
+      "id": 9,
+      "title": "Cache hit rate",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gateway-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gateway-pg"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(created_at, $__interval), avg((cache_status = 'hit')::int)::float AS hit_rate FROM requests WHERE $__timeFilter(created_at) AND cache_status IN ('hit', 'miss') GROUP BY 1 ORDER BY 1"
+        }
+      ]
     }
   ]
 }

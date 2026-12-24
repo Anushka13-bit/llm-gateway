@@ -87,6 +87,16 @@ class Guardrails(Strict):
     output_pii: Literal["redact", "off"] = "off"
 
 
+class CacheConfig(Strict):
+    # Any openai_compat provider that serves /embeddings.
+    provider: str
+    model: str
+    # Depends on the embedding model. Choose it with: python -m evals.cache.tune
+    threshold: float = Field(gt=0, le=1)
+    ttl_hours: int = Field(default=24, gt=0)
+    timeout_s: float = 0.5
+
+
 class GatewayConfig(Strict):
     providers: dict[str, ProviderConfig]
     models: dict[str, Tier]
@@ -95,6 +105,8 @@ class GatewayConfig(Strict):
     resilience: Resilience = Resilience()
     auto: AutoRouting | None = None
     guardrails: Guardrails = Guardrails()
+    # Off when missing.
+    cache: CacheConfig | None = None
 
     @model_validator(mode="after")
     def backends_exist(self):
@@ -106,6 +118,10 @@ class GatewayConfig(Strict):
             targets = {self.auto.default, *(r.use for r in self.auto.rules), *self.auto.tenants.values()}
             if unknown := targets - set(self.models):
                 raise ValueError(f"auto routing uses unknown models: {', '.join(sorted(unknown))}")
+        if self.cache:
+            source = self.providers.get(self.cache.provider)
+            if source is None or source.type != "openai_compat":
+                raise ValueError("cache.provider must name an openai_compat provider")
         if "auto" in self.models:
             raise ValueError("'auto' is reserved for routing")
         return self

@@ -5,7 +5,7 @@ OpenAI-compatible proxy in front of several LLM providers. It adds auth, limits,
 - [project-spec.md](project-spec.md): requirements, architecture, API, data model. The source of truth. Read section 12 before copying code from the original PDF guide; it lists known bugs.
 - [docs/plan.md](docs/plan.md): versions, issues, acceptance checks.
 
-**Status:** v0.6 done. See [CHANGELOG.md](CHANGELOG.md) for what each version added and measured.
+**Status:** v0.7 done. See [CHANGELOG.md](CHANGELOG.md) for what each version added and measured.
 
 ## Commands
 
@@ -38,7 +38,7 @@ Labels: `type:feature|bug|docs|test|chore`, `priority:p0|p1|p2`, `area:api|auth|
 
 ## Code rules
 
-- Everything on the request path is async. Run embedding in a thread.
+- Everything on the request path is async.
 - Money: `NUMERIC` in Postgres, `Decimal` in Python, integer nano-dollars in Redis. Never float.
 - Check-and-update in Redis is one Lua script.
 - Every authenticated request leaves a `requests` row and spans, including rejected, failed and cancelled ones.

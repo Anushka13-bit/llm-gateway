@@ -1,4 +1,5 @@
 import json
+import re
 import time
 from collections.abc import AsyncGenerator, Callable
 
@@ -13,6 +14,11 @@ def event(data: dict) -> str:
 
 
 DONE = "data: [DONE]\n\n"
+
+
+def pieces(text: str) -> list[str]:
+    """Split a stored answer for replay. Joining the pieces gives back exactly the same text."""
+    return re.split(r"(?<=\s)(?=\S)", text)
 
 
 def usage_body(tokens_in: int, tokens_out: int) -> dict:

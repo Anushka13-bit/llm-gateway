@@ -4,7 +4,10 @@ import logging
 from gateway.auth import DB_ERRORS
 
 log = logging.getLogger("gateway")
-EXPIRED = ["DELETE FROM request_payloads WHERE expires_at < now()"]
+EXPIRED = [
+    "DELETE FROM request_payloads WHERE expires_at < now()",
+    "DELETE FROM cache_entries WHERE expires_at < now()",
+]
 
 
 async def clean_once(db) -> None:

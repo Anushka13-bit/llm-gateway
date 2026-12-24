@@ -2,6 +2,28 @@
 
 What each version added and what was measured. Newest first.
 
+## v0.7 Semantic cache
+
+- A question asked again in other words is answered from an earlier answer, at no cost. `X-Gateway-Cache` says `hit`, `miss` or `skip`.
+- Entries are kept apart by tenant, model tier, system prompt, output format and token limit.
+- Similarity alone was not safe ("Celsius to Fahrenheit" and the reverse score 0.99), so numbers, opposite words and word order must agree too.
+- Skipped for conversations, high temperature, time-sensitive or long prompts, redacted or suspicious prompts, and `X-Cache: bypass`.
+- Truncated, empty, failed or invalid answers are never stored. Prompts are not stored, only their vectors.
+- If embeddings are slow or unavailable, the request carries on as a miss.
+- Needs `ollama pull nomic-embed-text` (274 MB), or any provider with an `/embeddings` endpoint.
+
+Threshold from `python -m evals.cache.tune`, with nomic-embed-text at 0.94:
+
+| Question pairs | Served answers that were right | Rewordings that were served |
+|---|---|---|
+| 200, used in the design | 100% | 36% |
+| 100, not used in the design | 100% | 38% |
+
+Only 44 pairs were served in total, so this does not prove precision above 98% on real traffic. v0.8 measures false hits again.
+
+Lookup time with `python -m scripts.cache_latency` and mock vectors: p95 12 ms with 5,000 entries in one scope, 36 ms with 10,000. The real embedding took 23 ms at p95, one request at a time, and 137 ms with 8 at once.
+**Not checked:** both parts together under load with the real embedding model.
+
 ## v0.6 Guardrails
 
 - Cards, Aadhaar numbers, phone numbers and emails are replaced before a prompt reaches a provider. Checksums keep order numbers intact.

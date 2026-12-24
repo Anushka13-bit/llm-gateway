@@ -60,6 +60,14 @@ PANELS = [
         12,
         f"SELECT {BUCKET}, status AS metric, count(*) AS requests {WHERE} GROUP BY 1, 2 ORDER BY 1",
     ),
+    (
+        "Cache hit rate",
+        "timeseries",
+        "percentunit",
+        24,
+        f"SELECT {BUCKET}, avg((cache_status = 'hit')::int)::float AS hit_rate {WHERE} "
+        "AND cache_status IN ('hit', 'miss') GROUP BY 1 ORDER BY 1",
+    ),
 ]
 
 

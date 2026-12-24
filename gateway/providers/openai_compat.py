@@ -47,6 +47,12 @@ class OpenAICompatProvider:
                 finish_reason=choice.get("finish_reason") or "stop",
             )
 
+    async def embed(self, text: str, model: str) -> list[float]:
+        async with upstream_errors():
+            response = await self.client.post("/embeddings", json={"model": model, "input": text})
+            check_status(response)
+            return response.json()["data"][0]["embedding"]
+
     async def stream(self, req: ChatRequest, model: str):
         async with (
             upstream_errors(),

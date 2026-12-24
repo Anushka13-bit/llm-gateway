@@ -4,6 +4,7 @@ import uuid
 from decimal import Decimal
 
 from gateway.auth import Auth
+from gateway.cache import Slot
 from gateway.config import Backend
 from gateway.cost import cost_usd
 from gateway.guardrails import redact
@@ -51,6 +52,7 @@ class Call:
         self.tokens_held = 0
         self.prompt: str | None = None
         self.answer = ""
+        self.cache_slot: Slot | None = None
 
     @property
     def completion_id(self) -> str:

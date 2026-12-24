@@ -1,0 +1,40 @@
+What is the capital of France? | Which city is the capital of France? | Tell me France's capital city | What is the capital of Finland? | What is the currency of France?
+How do I reverse a list in Python? | What's the way to reverse a Python list? | Python: reverse the order of a list | How do I sort a list in Python? | How do I reverse a string in Python?
+How do I reset my password? | I forgot my password, how can I reset it? | Steps to reset a password | How do I change my username? | How do I delete my account?
+How long do I boil an egg? | What's the boiling time for an egg? | How many minutes should an egg boil? | How long do I fry an egg? | How long do I boil a potato?
+Explain how photosynthesis works | How does photosynthesis work? | Describe the process of photosynthesis | Explain how cellular respiration works | Why are leaves green?
+What is the boiling point of water? | At what temperature does water boil? | Water's boiling point? | What is the freezing point of water? | What is the boiling point of ethanol?
+How can I cancel my subscription? | I want to cancel my subscription, how? | What's the process for cancelling a subscription? | How can I renew my subscription? | How can I pause my subscription?
+What does HTTP 404 mean? | Explain the HTTP 404 status code | What is an HTTP 404 error? | What does HTTP 403 mean? | What does HTTP 500 mean?
+Who wrote Hamlet? | Who is the author of Hamlet? | Hamlet was written by whom? | Who wrote Faust? | When was Hamlet written?
+What is the difference between TCP and UDP? | TCP vs UDP: how do they differ? | How is TCP different from UDP? | What is the difference between TCP and HTTP? | What is the difference between IPv4 and IPv6?
+How do I undo the last git commit? | Git: undo my most recent commit | What's the command to undo the last commit in git? | How do I undo a git merge? | How do I edit the last git commit message?
+What is the refund policy? | Can you explain your refund policy? | How do refunds work here? | What is the shipping policy? | What is the privacy policy?
+How do vaccines work? | Explain the way vaccines work | In what way do vaccines protect the body? | How do antibiotics work? | Are vaccines safe for children?
+How many planets are in the solar system? | What is the number of planets in our solar system? | Count of planets in the solar system? | How many moons does Jupiter have? | How many stars are in the Milky Way?
+Is it safe to take ibuprofen with alcohol? | Can I drink alcohol while taking ibuprofen? | Ibuprofen and alcohol: safe together? | Is it safe to take paracetamol with alcohol? | Is it safe to take ibuprofen with coffee?
+How do I enable two-factor authentication? | How can I turn on 2FA? | Steps to switch on two-factor authentication | How do I disable two-factor authentication? | How do I enable email notifications?
+What is the tallest mountain in the world? | Which mountain is the highest on Earth? | Name the world's tallest mountain | What is the longest river in the world? | What is the tallest building in the world?
+How do I convert Celsius to Fahrenheit? | Formula to turn Celsius into Fahrenheit? | What's the Celsius to Fahrenheit conversion? | How do I convert Fahrenheit to Celsius? | How do I convert Celsius to Kelvin?
+What is a black hole? | Can you explain what a black hole is? | Define black hole | What is a wormhole? | What is a neutron star?
+How do I open a CSV file in pandas? | Load a CSV with pandas | What is the pandas way to read a CSV file? | How do I save a CSV file in pandas? | How do I open an Excel file in pandas?
+When did World War II end? | In which year did World War 2 finish? | What was the end date of World War II? | When did World War I end? | When did World War II start?
+What is the GST rate on books? | How much GST is charged on books? | GST on books: what's the rate? | What is the GST rate on laptops? | Who pays GST on books?
+How do I centre a div? | What's the best way to center a div in CSS? | CSS: put a div in the middle | How do I hide a div? | How do I centre text in a div?
+What is compound interest? | Explain compound interest | How would you define compound interest? | What is simple interest? | What is an interest rate?
+How do I make coffee in a French press? | French press coffee: how do I make it? | Steps for brewing coffee with a French press | How do I make coffee in a moka pot? | How do I clean a French press?
+What are the symptoms of flu? | How do I know if I have the flu? | List common flu symptoms | What are the symptoms of measles? | What are the treatments for flu?
+How do I export my data? | Can I download all my data? | What are the steps for exporting my data? | How do I import my data? | How do I delete my data?
+What is machine learning? | Explain machine learning in simple terms | Can you define machine learning? | What is deep learning? | What is quantum computing?
+How do I increase the font size in Word? | Make text larger in Microsoft Word | Word: how can I make the font bigger? | How do I decrease the font size in Word? | How do I change the font colour in Word?
+What is the speed of light? | How fast does light travel? | Tell me the velocity of light | What is the speed of sound? | Who measured the speed of light?
+Do I need a visa for Japan as an Indian citizen? | As an Indian, is a visa required for Japan? | Indian passport holder: do I need a Japanese visa? | Do I need a visa for Thailand as an Indian citizen? | Do I need a visa for Japan as a German citizen?
+How do I start a Docker container? | What's the command to start a Docker container? | Launch a container with Docker | How do I stop a Docker container? | How do I delete a Docker image?
+Why is the sky blue? | What makes the sky look blue? | Reason for the sky being blue? | Why is the sea salty? | Why is the sunset red?
+What are your opening hours? | When are you open? | What time do you open and close? | What is your address? | What are your holiday closures?
+How do I add a user to a group in Linux? | Linux: put a user into a group | Command for adding a Linux user to a group | How do I remove a user from a group in Linux? | How do I create a group in Linux?
+Is Pluto a planet? | Does Pluto count as a planet? | Is Pluto classified as a planet? | Is Mercury a planet? | Who discovered Pluto?
+How do I peel garlic quickly? | What's a fast way to peel garlic? | Quick trick for peeling garlic? | How do I chop garlic quickly? | How do I grow garlic?
+What is the largest ocean? | Which ocean is the biggest? | Name the largest ocean on Earth | What is the smallest ocean? | What is the largest desert?
+How do I merge two branches in git? | Git: combine two branches | What's the way to merge one git branch into another? | How do I delete a branch in git? | How do I rebase a branch in git?
+How do I track my order? | Where can I see the status of my order? | Is there a way to follow my order's delivery? | How do I cancel my order? | How do I return my order?

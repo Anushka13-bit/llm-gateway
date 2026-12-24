@@ -1,0 +1,20 @@
+What is the capital of Brazil? | Brazil's capital city is what? | Name the capital city of Brazil | What is the capital of Bolivia? | What is the population of Brazil?
+How do I install Node on a Mac? | Steps to install Node on macOS | What's the way to get Node installed on a Mac? | How do I uninstall Node on a Mac? | How do I install Python on a Mac?
+Who painted the Mona Lisa? | The Mona Lisa was painted by whom? | Which artist painted the Mona Lisa? | Who stole the Mona Lisa? | Who painted The Starry Night?
+How do I change my email address? | I need to update my email address, how? | Where can I change my email address? | How do I change my postal address? | How do I verify my email address?
+What is an index in a database? | Explain database indexes | What does an index do in a database? | What is a view in a database? | What is a foreign key in a database?
+How do I convert miles to kilometres? | What's the formula for miles to kilometres? | Turn miles into kilometres: how? | How do I convert kilometres to miles? | How do I convert miles to metres?
+What causes earthquakes? | Why do earthquakes happen? | What is the cause of earthquakes? | What causes volcanoes? | What causes tides?
+How do I lock a cell in Excel? | Excel: how can I lock a cell? | Steps for locking a cell in Excel | How do I unlock a cell in Excel? | How do I merge a cell in Excel?
+What is the minimum age to vote in India? | How old must you be to vote in India? | Voting age in India? | What is the maximum age to contest elections in India? | What is the minimum age to drive in India?
+How do I bake sourdough bread? | Steps for baking sourdough bread | Teach me to bake sourdough bread | How do I store sourdough bread? | How do I bake banana bread?
+What is a semaphore? | Explain what a semaphore is | Define semaphore in computing | What is a mutex? | What is a deadlock?
+Can dogs eat chocolate? | Is chocolate okay for dogs to eat? | Is it fine to give chocolate to a dog? | Can cats eat chocolate? | Can dogs eat cheese?
+How do I upload a file to S3? | What's the way to upload files to S3? | S3: how do I put a file in a bucket? | How do I download a file from S3? | How do I delete a file from S3?
+What happens if I pay my bill late? | Is there a penalty for paying my bill late? | What are the consequences of late bill payment? | What happens if I pay my bill early? | What happens if I pay my bill twice?
+How does a refrigerator work? | Explain how a fridge works | What is the working principle of a refrigerator? | How does an air conditioner work? | How do I clean a refrigerator?
+When was the Eiffel Tower built? | In what year was the Eiffel Tower constructed? | What year did they build the Eiffel Tower? | Who built the Eiffel Tower? | How tall is the Eiffel Tower?
+How do I write a for loop in Java? | Show me a for loop in Java | Java for loop syntax? | How do I write a while loop in Java? | How do I write a for loop in JavaScript?
+What is the plan limit for the free tier? | How much can I use on the free tier? | Free tier limits? | What is the plan limit for the pro tier? | How much does the pro tier cost?
+Should I take this medicine before food? | Is this medicine meant to be taken before eating? | Do I take the medicine before a meal? | Should I take this medicine after food? | Should I take this medicine with milk?
+Which flights go from Delhi to Mumbai? | List flights from Delhi to Mumbai | Delhi to Mumbai flights? | Which flights go from Mumbai to Delhi? | Which trains go from Delhi to Mumbai?

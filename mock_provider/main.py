@@ -7,7 +7,9 @@ import asyncio
 import json
 import os
 import random
+import re
 import uuid
+import zlib
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -47,6 +49,19 @@ def create_app() -> FastAPI:
         behaviours.clear()
         seen.clear()
         streams.update(finished=0, aborted=0)
+
+    @app.post("/v1/embeddings")
+    async def embeddings(request: Request):
+        """Counts words, so texts with the same words match and others do not."""
+        body = await request.json()
+        b = behaviours.get(body["model"]) or Behaviour()
+        await asyncio.sleep(b.latency_ms / 1000)
+        if random.random() < b.error_rate:
+            return JSONResponse({"error": {"message": "mock failure"}}, status_code=b.error_status)
+        vector = [0.0] * 768
+        for word in re.findall(r"\w+", body["input"].lower()):
+            vector[zlib.crc32(word.encode()) % 768] += 1
+        return {"data": [{"embedding": vector}]}
 
     @app.post("/v1/chat/completions")
     async def chat(request: Request):
