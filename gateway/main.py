@@ -1,5 +1,6 @@
 """Run with: uvicorn gateway.main:create_app --factory"""
 
+import asyncio
 from contextlib import asynccontextmanager
 
 import asyncpg
@@ -7,6 +8,7 @@ from fastapi import FastAPI
 
 from gateway import admin, chat
 from gateway.background import Background
+from gateway.cleanup import clean_forever
 from gateway.config import GatewayConfig, Settings, load_config
 from gateway.errors import install_error_handlers
 from gateway.limits import Limiter
@@ -32,7 +34,9 @@ def create_app(settings: Settings | None = None, config: GatewayConfig | None = 
             name: CircuitBreaker(r.breaker_threshold, r.breaker_window_s, r.breaker_cooldown_s)
             for name in state.providers
         }
+        cleaner = asyncio.create_task(clean_forever(state.db))
         yield
+        cleaner.cancel()
         await state.background.drain()
         for provider in state.providers.values():
             await provider.close()

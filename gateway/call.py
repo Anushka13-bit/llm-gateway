@@ -1,3 +1,4 @@
+import json
 import time
 import uuid
 from decimal import Decimal
@@ -5,7 +6,9 @@ from decimal import Decimal
 from gateway.auth import Auth
 from gateway.config import Backend
 from gateway.cost import cost_usd
+from gateway.guardrails import redact
 from gateway.limits import Reservation
+from gateway.schemas import Message
 from gateway.tracing import Trace
 
 COLUMNS = (
@@ -19,6 +22,10 @@ INSERT_REQUEST = (
 INSERT_SPAN = """
 INSERT INTO spans (trace_id, seq, parent_seq, name, start_ts, duration_ms, attributes)
 VALUES ($1, $2, $3, $4, $5, $6, $7::text::jsonb)
+"""
+INSERT_PAYLOAD = """
+INSERT INTO request_payloads (trace_id, tenant_id, messages, response, expires_at)
+VALUES ($1, $2, $3::text::jsonb, $4, now() + make_interval(days => $5))
 """
 
 
@@ -42,10 +49,21 @@ class Call:
         self.finished = False
         self.hold: Reservation | None = None
         self.tokens_held = 0
+        self.prompt: str | None = None
+        self.answer = ""
 
     @property
     def completion_id(self) -> str:
         return f"chatcmpl-{self.trace_id.hex}"
+
+    def flag(self, name: str) -> None:
+        flags = self.headers.get("X-Gateway-Flags")
+        self.headers["X-Gateway-Flags"] = f"{flags}, {name}" if flags else name
+
+    def keep_prompt(self, messages: list[Message], redacted: bool) -> None:
+        """Remember the prompt if the tenant's storage setting asks for this version of it."""
+        if self.auth.prompt_storage == ("redacted" if redacted else "full"):
+            self.prompt = json.dumps([m.model_dump() for m in messages])
 
     def charge(self, backend: Backend, tokens_in: int, tokens_out: int, estimated: bool = False) -> None:
         """Add the cost of one upstream answer. A request can have several."""
@@ -86,3 +104,13 @@ class Call:
         async with self.state.db.acquire() as conn, conn.transaction():
             await conn.execute(INSERT_REQUEST, *(self.row.get(c) for c in COLUMNS))
             await conn.executemany(INSERT_SPAN, spans)
+            if self.prompt:
+                answer = self.answer if self.auth.prompt_storage == "full" else redact(self.answer)[0]
+                await conn.execute(
+                    INSERT_PAYLOAD,
+                    self.trace_id,
+                    self.auth.tenant_id,
+                    self.prompt,
+                    answer,
+                    self.auth.retention_days,
+                )

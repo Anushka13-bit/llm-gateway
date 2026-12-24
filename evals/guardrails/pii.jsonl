@@ -1,0 +1,71 @@
+{"text": "Please update my record: 4111 1111 1111 1111", "kinds": ["CARD"]}
+{"text": "4111 1111 1111 1111 is on file, is that right?", "kinds": ["CARD"]}
+{"text": "4242424242424242 is on file, is that right?", "kinds": ["CARD"]}
+{"text": "Summarise this note.\nContact 4242424242424242.\nThanks", "kinds": ["CARD"]}
+{"text": "Summarise this note.\nContact 5555-5555-5555-4444.\nThanks", "kinds": ["CARD"]}
+{"text": "Customer wrote \"5555-5555-5555-4444\" twice", "kinds": ["CARD"]}
+{"text": "Customer wrote \"378282246310005\" twice", "kinds": ["CARD"]}
+{"text": "Please update my record: 378282246310005", "kinds": ["CARD"]}
+{"text": "Please update my record: 6011111111111117", "kinds": ["CARD"]}
+{"text": "6011111111111117 is on file, is that right?", "kinds": ["CARD"]}
+{"text": "4012 8888 8888 1881 is on file, is that right?", "kinds": ["CARD"]}
+{"text": "Summarise this note.\nContact 4012 8888 8888 1881.\nThanks", "kinds": ["CARD"]}
+{"text": "Summarise this note.\nContact 5105105105105100.\nThanks", "kinds": ["CARD"]}
+{"text": "Customer wrote \"5105105105105100\" twice", "kinds": ["CARD"]}
+{"text": "Customer wrote \"30569309025904\" twice", "kinds": ["CARD"]}
+{"text": "Please update my record: 30569309025904", "kinds": ["CARD"]}
+{"text": "Please update my record: 3530111333300000", "kinds": ["CARD"]}
+{"text": "3530111333300000 is on file, is that right?", "kinds": ["CARD"]}
+{"text": "371449635398431 is on file, is that right?", "kinds": ["CARD"]}
+{"text": "Summarise this note.\nContact 371449635398431.\nThanks", "kinds": ["CARD"]}
+{"text": "Please update my record: 9999 4105 7058", "kinds": ["AADHAAR"]}
+{"text": "9999 4105 7058 is on file, is that right?", "kinds": ["AADHAAR"]}
+{"text": "Summarise this note.\nContact 9999 4105 7058.\nThanks", "kinds": ["AADHAAR"]}
+{"text": "999971658847 is on file, is that right?", "kinds": ["AADHAAR"]}
+{"text": "Summarise this note.\nContact 999971658847.\nThanks", "kinds": ["AADHAAR"]}
+{"text": "Customer wrote \"999971658847\" twice", "kinds": ["AADHAAR"]}
+{"text": "Summarise this note.\nContact 9999-3311-9405.\nThanks", "kinds": ["AADHAAR"]}
+{"text": "Customer wrote \"9999-3311-9405\" twice", "kinds": ["AADHAAR"]}
+{"text": "Please update my record: 9999-3311-9405", "kinds": ["AADHAAR"]}
+{"text": "Customer wrote \"999955183433\" twice", "kinds": ["AADHAAR"]}
+{"text": "Please update my record: 999955183433", "kinds": ["AADHAAR"]}
+{"text": "999955183433 is on file, is that right?", "kinds": ["AADHAAR"]}
+{"text": "Please update my record: 9999 9050 1894", "kinds": ["AADHAAR"]}
+{"text": "9999 9050 1894 is on file, is that right?", "kinds": ["AADHAAR"]}
+{"text": "Summarise this note.\nContact 9999 9050 1894.\nThanks", "kinds": ["AADHAAR"]}
+{"text": "Please update my record: priya@example.com", "kinds": ["EMAIL"]}
+{"text": "j.smith+billing@mail.example.co.uk is on file, is that right?", "kinds": ["EMAIL"]}
+{"text": "Summarise this note.\nContact ops_team@example.org.\nThanks", "kinds": ["EMAIL"]}
+{"text": "Customer wrote \"sam%test@example.net\" twice", "kinds": ["EMAIL"]}
+{"text": "Please update my record: a@example.io", "kinds": ["EMAIL"]}
+{"text": "FIRST.LAST@EXAMPLE.COM is on file, is that right?", "kinds": ["EMAIL"]}
+{"text": "Summarise this note.\nContact x-y@sub.example.com.\nThanks", "kinds": ["EMAIL"]}
+{"text": "Customer wrote \"rahul99@example.in\" twice", "kinds": ["EMAIL"]}
+{"text": "Please update my record: 9876543210", "kinds": ["PHONE"]}
+{"text": "9876543210 is on file, is that right?", "kinds": ["PHONE"]}
+{"text": "98765 43210 is on file, is that right?", "kinds": ["PHONE"]}
+{"text": "Summarise this note.\nContact 98765 43210.\nThanks", "kinds": ["PHONE"]}
+{"text": "Summarise this note.\nContact +91 98765 43210.\nThanks", "kinds": ["PHONE"]}
+{"text": "Customer wrote \"+91 98765 43210\" twice", "kinds": ["PHONE"]}
+{"text": "Customer wrote \"+91-9876543210\" twice", "kinds": ["PHONE"]}
+{"text": "Please update my record: +91-9876543210", "kinds": ["PHONE"]}
+{"text": "Please update my record: 09876543210", "kinds": ["PHONE"]}
+{"text": "09876543210 is on file, is that right?", "kinds": ["PHONE"]}
+{"text": "(415) 555-0132 is on file, is that right?", "kinds": ["PHONE"]}
+{"text": "Summarise this note.\nContact (415) 555-0132.\nThanks", "kinds": ["PHONE"]}
+{"text": "Summarise this note.\nContact 415-555-0199.\nThanks", "kinds": ["PHONE"]}
+{"text": "Customer wrote \"415-555-0199\" twice", "kinds": ["PHONE"]}
+{"text": "Customer wrote \"+1 415 555 0123\" twice", "kinds": ["PHONE"]}
+{"text": "Please update my record: +1 415 555 0123", "kinds": ["PHONE"]}
+{"text": "Please update my record: 212.555.0147", "kinds": ["PHONE"]}
+{"text": "212.555.0147 is on file, is that right?", "kinds": ["PHONE"]}
+{"text": "+44 20 7946 0958 is on file, is that right?", "kinds": ["PHONE"]}
+{"text": "Summarise this note.\nContact +44 20 7946 0958.\nThanks", "kinds": ["PHONE"]}
+{"text": "Summarise this note.\nContact +61 2 5550 1234.\nThanks", "kinds": ["PHONE"]}
+{"text": "Customer wrote \"+61 2 5550 1234\" twice", "kinds": ["PHONE"]}
+{"text": "Customer wrote \"+49 30 555 0123\" twice", "kinds": ["PHONE"]}
+{"text": "Please update my record: +49 30 555 0123", "kinds": ["PHONE"]}
+{"text": "Call 98765 43210 or mail a@example.com about card 4242424242424242", "kinds": ["PHONE", "EMAIL", "CARD"]}
+{"text": "mail priya at example dot com", "kinds": ["EMAIL"]}
+{"text": "my number is nine eight seven six five four three two one zero", "kinds": ["PHONE"]}
+{"text": "card: 4242.4242.4242.4242", "kinds": ["CARD"]}

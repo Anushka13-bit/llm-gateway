@@ -24,3 +24,7 @@ auto:
     - {keywords_any: [debug, prove, architecture, refactor, step by step], use: best}
     - {max_prompt_tokens: 300, keywords_any: [summarize, classify, extract, translate], use: fast}
   default: balanced
+
+guardrails:
+  pii: redact        # redact, block or off
+  injection: flag    # flag, block or off

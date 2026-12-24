@@ -2,6 +2,7 @@ import json
 import secrets
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -95,6 +96,27 @@ async def set_budget(tenant_id: int, body: Budget, request: Request):
         tenant_id,
         body.daily_usd,
         body.monthly_usd,
+    )
+    if row is None:
+        raise GatewayError(404, "No such tenant", "tenant_not_found")
+    return dict(row)
+
+
+class Storage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    prompt_storage: Literal["none", "redacted", "full"]
+    retention_days: int = Field(30, gt=0, le=3650)
+
+
+@router.put("/storage/{tenant_id}")
+async def set_storage(tenant_id: int, body: Storage, request: Request):
+    row = await request.app.state.db.fetchrow(
+        "UPDATE tenants SET prompt_storage = $2, retention_days = $3 WHERE id = $1 "
+        "RETURNING id AS tenant_id, name, prompt_storage, retention_days",
+        tenant_id,
+        body.prompt_storage,
+        body.retention_days,
     )
     if row is None:
         raise GatewayError(404, "No such tenant", "tenant_not_found")

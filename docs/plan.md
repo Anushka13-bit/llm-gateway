@@ -127,9 +127,9 @@ Each bullet under "Issues" below is one GitHub issue, in the order listed. Close
 5. `test(guardrails)`: labelled sets (about 60 PII, 40 attacks, 100 benign) and scoring script
 
 **Done when**
-- [ ] Spaced and unspaced cards, phones and Aadhaar numbers are redacted; order numbers are untouched
-- [ ] A search of Postgres after the test run finds no planted personal data
-- [ ] Precision, recall, detection and false-positive rates are recorded, even if low
+- [x] Spaced and unspaced cards, phones and Aadhaar numbers are redacted; order numbers are untouched
+- [x] A search of Postgres after the test run finds no planted personal data
+- [x] Precision, recall, detection and false-positive rates are recorded, even if low
 
 ## v0.7 Semantic cache
 

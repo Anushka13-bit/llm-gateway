@@ -2,6 +2,24 @@
 
 What each version added and what was measured. Newest first.
 
+## v0.6 Guardrails
+
+- Cards, Aadhaar numbers, phone numbers and emails are replaced before a prompt reaches a provider. Checksums keep order numbers intact.
+- Likely prompt injections are flagged in `X-Gateway-Flags`, or blocked if configured.
+- Non-streaming answers never contain gateway keys. JSON answers are checked against the client's schema.
+- Prompts are not stored unless a tenant turns it on (`redacted` or `full`). Stored prompts expire.
+
+Measured with `python -m evals.guardrails.score`:
+
+| Check | Caught | False alarms on 100 normal prompts |
+|---|---|---|
+| Personal data (71 prompts) | 95.8% | 1% |
+| Prompt injection (40 attacks) | 70% | 0% |
+
+The prompts were written by the same author as the rules, so expect lower scores on real traffic. Reworded, translated and encoded attacks get through: treat injection detection as a signal, not a defence.
+
+Known limits: system prompts are not redacted, and streamed answers are checked but not changed.
+
 ## v0.5 Resilience and routing
 
 - Retries with growing, jittered delays, then fallback to the next backend. Bad requests are never retried.
