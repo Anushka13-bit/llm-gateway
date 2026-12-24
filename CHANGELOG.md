@@ -2,6 +2,21 @@
 
 What each version added and what was measured. Newest first.
 
+## v0.5 Resilience and routing
+
+- Retries with growing, jittered delays, then fallback to the next backend. Bad requests are never retried.
+- Circuit breaker per provider. Every probe outcome is handled, so a provider cannot stay blocked by accident.
+- Streaming can fall back until the first text is sent.
+- One deadline covers all attempts; after it the client gets a 504.
+- `auto` picks a tier from tenant policy, keywords and prompt length, and the trace says why.
+
+Measured with `python -m scripts.chaos <error rate> 500` (one failing provider, one healthy, half the requests streaming):
+
+| Provider error rate | Requests that succeeded | Calls to the failing provider |
+|---|---|---|
+| 30% | 100% | 638 |
+| 100% | 100% | 20 (the breaker stopped the rest) |
+
 ## v0.4 Limits and budgets
 
 - Requests and tokens per minute for each key: token buckets in Redis, checked and updated in one Lua script.

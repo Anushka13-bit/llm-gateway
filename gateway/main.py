@@ -11,6 +11,7 @@ from gateway.config import GatewayConfig, Settings, load_config
 from gateway.errors import install_error_handlers
 from gateway.limits import Limiter
 from gateway.providers.registry import build_providers, usable_tiers
+from gateway.routing.breaker import CircuitBreaker
 
 
 def create_app(settings: Settings | None = None, config: GatewayConfig | None = None) -> FastAPI:
@@ -26,6 +27,11 @@ def create_app(settings: Settings | None = None, config: GatewayConfig | None = 
         state.background = Background()
         state.providers = build_providers(config)
         state.tiers = usable_tiers(config, state.providers)
+        r = config.resilience
+        state.breakers = {
+            name: CircuitBreaker(r.breaker_threshold, r.breaker_window_s, r.breaker_cooldown_s)
+            for name in state.providers
+        }
         yield
         await state.background.drain()
         for provider in state.providers.values():
