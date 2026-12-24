@@ -8,5 +8,5 @@ An OpenAI-compatible proxy in front of several LLM providers. Under construction
 uv sync
 docker compose up -d --wait
 uv run python -m gateway.migrate
-uv run pytest
+uv run pytest -n 4
 ```

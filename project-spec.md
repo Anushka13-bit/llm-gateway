@@ -145,7 +145,7 @@ P0 = must have for the demo, P1 = should have, P2 = stretch. IDs are used in Git
 | ID | Pri | Requirement | Version |
 |---|---|---|---|
 | TRC-1 | P0 | Trace ID per request, one span per stage | v0.3 |
-| TRC-2 | P0 | One Postgres row per request, including rejected and cancelled ones | v0.2, v0.3 |
+| TRC-2 | P0 | One Postgres row per authenticated request, including rejected and cancelled ones | v0.2, v0.3 |
 | TRC-3 | P1 | Prompt storage per tenant: `none` (default), `redacted` or `full`; retention period | v0.6 |
 | TRC-4 | P1 | OpenTelemetry export | later |
 

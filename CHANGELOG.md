@@ -2,6 +2,19 @@
 
 What each version added and what was measured. Newest first.
 
+## v0.2 Providers and auth
+
+- API keys per tenant, stored only as hashes. Keys can be limited to certain models.
+- Claude adapter for API version 2026-10-21, next to the OpenAI-compatible one.
+- Providers without a key in the environment are switched off at startup.
+- OpenAI-shaped errors and `GET /v1/models`.
+- One `requests` row for every authenticated call: success, rejection, failure or disconnect.
+
+Requests with a bad key are answered with 401 and not stored, so strangers cannot fill the database.
+
+Checked: tests over real HTTP with real Postgres. The Claude adapter is tested against response shapes from the Claude docs.
+**Not checked:** a live call to a hosted provider, because no API key is configured. The second hosted provider is not chosen yet.
+
 ## v0.1 Streaming proxy
 
 - OpenAI-compatible `POST /v1/chat/completions`, normal and streaming.

@@ -5,7 +5,7 @@ OpenAI-compatible proxy in front of several LLM providers. It adds auth, limits,
 - [project-spec.md](project-spec.md): requirements, architecture, API, data model. The source of truth. Read section 12 before copying code from the original PDF guide; it lists known bugs.
 - [docs/plan.md](docs/plan.md): versions, issues, acceptance checks.
 
-**Status:** v0.1 done. See [CHANGELOG.md](CHANGELOG.md) for what each version added and measured.
+**Status:** v0.2 done. See [CHANGELOG.md](CHANGELOG.md) for what each version added and measured.
 
 ## Commands
 
@@ -13,8 +13,9 @@ OpenAI-compatible proxy in front of several LLM providers. It adds auth, limits,
 uv sync                              # install
 docker compose up -d --wait          # Postgres on 5544, Redis on 6380
 uv run python -m gateway.migrate     # apply migrations, safe to repeat
-uv run pytest -q                     # tests; need both databases
+uv run pytest -q -n 4                     # tests; need both databases
 uv run ruff check . && uv run ruff format .
+uv run python -m scripts.create_key team-a
 uv run uvicorn gateway.main:create_app --factory --port 8000
 ```
 
@@ -40,7 +41,7 @@ Labels: `type:feature|bug|docs|test|chore`, `priority:p0|p1|p2`, `area:api|auth|
 - Everything on the request path is async. Run embedding in a thread.
 - Money: `NUMERIC` in Postgres, `Decimal` in Python, integer micro-dollars in Redis. Never float.
 - Check-and-update in Redis is one Lua script.
-- Every request leaves a `requests` row and spans, including rejected, failed and cancelled ones.
+- Every authenticated request leaves a `requests` row and spans, including rejected, failed and cancelled ones.
 - Every budget reservation is settled or released on every exit path.
 - Follow the failure policy table in spec section 10.
 - Unsupported request fields return 400. Never drop them silently.

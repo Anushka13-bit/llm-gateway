@@ -65,9 +65,9 @@ Each bullet under "Issues" below is one GitHub issue, in the order listed. Close
 
 **Done when**
 - [ ] Two hosted backends and Ollama answer through one endpoint, both modes
-- [ ] Missing, wrong and revoked keys return 401; a disallowed model returns 403
-- [ ] `tools` or image content returns a clear 400
-- [ ] Success, failure and cancellation each leave exactly one row
+- [x] Missing, wrong and revoked keys return 401; a disallowed model returns 403
+- [x] `tools` or image content returns a clear 400
+- [x] Success, failure and cancellation each leave exactly one row
 
 ## v0.3 Tracing and cost
 

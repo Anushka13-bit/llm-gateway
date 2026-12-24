@@ -1,9 +1,20 @@
 # Prices are USD per million tokens. Claude prices checked 2026-12-24:
 # https://platform.claude.com/docs/en/about-claude/pricing
+# A provider whose key is not set is switched off, and its backends are skipped.
 providers:
   ollama: {type: openai_compat, base_url: "http://localhost:11434/v1", timeout_s: 120}
+  anthropic: {type: anthropic, base_url: "https://api.anthropic.com", api_key_env: ANTHROPIC_API_KEY}
+  # Second hosted provider: not chosen yet. Any OpenAI-compatible one works, for example:
+  # hosted_b: {type: openai_compat, base_url: "https://<provider>/v1", api_key_env: HOSTED_B_API_KEY}
 
 models:
   fast:
     backends:
       - {provider: ollama, model: "llama3.2:latest", price: {input: 0, output: 0}}
+      - {provider: anthropic, model: claude-haiku-5-5, price: {input: 0.10, output: 0.50}}
+  balanced:
+    backends:
+      - {provider: anthropic, model: claude-sonnet-5-6, price: {input: 2, output: 10}}
+  best:
+    backends:
+      - {provider: anthropic, model: claude-opus-5-6, price: {input: 4, output: 20}}

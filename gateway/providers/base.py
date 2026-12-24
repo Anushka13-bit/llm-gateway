@@ -1,8 +1,10 @@
-import os
+import json
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Protocol
 
-from gateway.config import GatewayConfig, ProviderConfig
+import httpx
+
 from gateway.schemas import ChatRequest, ChatResult, StreamEvent
 
 
@@ -21,24 +23,27 @@ class ProviderError(Exception):
         self.client_fault = status in (400, 413, 422)
 
 
+@asynccontextmanager
+async def upstream_errors():
+    try:
+        yield
+    except httpx.TimeoutException:
+        raise ProviderError(504, "provider timed out") from None
+    except httpx.TransportError as exc:
+        raise ProviderError(502, f"provider connection failed ({type(exc).__name__})") from None
+    except (KeyError, IndexError, TypeError, json.JSONDecodeError):
+        raise ProviderError(502, "provider sent a response we could not read") from None
+
+
+def check_status(response: httpx.Response) -> None:
+    # The provider's body may echo the prompt, so only its status is kept.
+    if response.status_code != 200:
+        raise ProviderError(response.status_code, f"provider returned HTTP {response.status_code}")
+
+
 class Provider(Protocol):
     async def complete(self, req: ChatRequest, model: str) -> ChatResult: ...
 
     def stream(self, req: ChatRequest, model: str) -> AsyncIterator[StreamEvent]: ...
 
     async def close(self) -> None: ...
-
-
-def api_key(cfg: ProviderConfig) -> str:
-    return os.getenv(cfg.api_key_env, "") if cfg.api_key_env else ""
-
-
-def build_providers(config: GatewayConfig) -> dict[str, Provider]:
-    from gateway.providers.openai_compat import OpenAICompatProvider
-
-    kinds = {"openai_compat": OpenAICompatProvider}
-    return {
-        name: kinds[cfg.type](cfg, api_key(cfg))
-        for name, cfg in config.providers.items()
-        if not cfg.api_key_env or api_key(cfg)
-    }

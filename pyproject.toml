@@ -1,6 +1,6 @@
 [project]
 name = "llm-gateway"
-version = "0.0.0"
+version = "0.2.0"
 description = "OpenAI-compatible gateway for LLM traffic"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -14,7 +14,13 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["openai", "pytest", "pytest-asyncio", "ruff"]
+dev = [
+    "openai",
+    "pytest",
+    "pytest-asyncio",
+    "pytest-xdist>=3.9.0",
+    "ruff",
+]
 
 [tool.uv]
 package = false
