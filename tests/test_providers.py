@@ -115,3 +115,52 @@ async def test_timeout_is_retryable(mock, mock_url):
         await provider.complete(request(), "slow")
     await provider.close()
     assert caught.value.status == 504 and caught.value.retryable
+
+
+def compatible(handler) -> OpenAICompatProvider:
+    provider = OpenAICompatProvider(ProviderConfig(type="openai_compat", base_url="https://g.test"), "k")
+    provider.client = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="https://g.test")
+    return provider
+
+
+THINKING = {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 115}
+
+
+@pytest.mark.parametrize(
+    ("usage", "expected"),
+    [
+        (THINKING, 105),
+        ({"prompt_tokens": 10, "completion_tokens": 105, "total_tokens": 115}, 105),
+        ({"prompt_tokens": 10, "completion_tokens": 5}, 5),
+        ({"prompt_tokens": 10, "total_tokens": 110}, 100),
+    ],
+)
+async def test_hidden_thinking_is_billed(usage, expected):
+    # No content: thinking used up the token limit.
+    body = {"choices": [{"message": {}, "finish_reason": "length"}], "usage": usage}
+    result = await compatible(lambda _: httpx.Response(200, json=body)).complete(request(), "m")
+    assert (result.text, result.tokens_in, result.tokens_out) == ("", 10, expected)
+
+
+async def test_hidden_thinking_is_billed_when_streaming():
+    chunks = [{"choices": [{"delta": {"content": "hi"}}]}, {"choices": [], "usage": THINKING}]
+    text = "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
+    provider = compatible(lambda _: httpx.Response(200, text=text))
+    events = [e async for e in provider.stream(request(), "m")]
+    assert (events[0].tokens_out, events[-1].tokens_in, events[-1].tokens_out) == (None, 10, 105)
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize(
+    ("message", "client_fault"),
+    [("API key not valid. Please pass a valid API key.", False), ("Invalid value at 'messages'", True)],
+)
+async def test_gemini_bad_key_is_not_the_clients_fault(message, client_fault, stream):
+    provider = compatible(lambda _: httpx.Response(400, json=[{"error": {"message": message}}]))
+    with pytest.raises(ProviderError) as caught:
+        if stream:
+            [e async for e in provider.stream(request(), "m")]
+        else:
+            await provider.complete(request(), "m")
+    assert caught.value.client_fault is client_fault and not caught.value.retryable
+    assert message not in str(caught.value)

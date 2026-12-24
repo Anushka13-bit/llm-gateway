@@ -2,6 +2,14 @@
 
 What each version added and what was measured. Newest first.
 
+## Gemini provider
+
+- Gemini is the second hosted provider, behind Claude in every tier. Set `GEMINI_API_KEY` to switch it on. With only that key, it serves all tiers on its own.
+- Hidden thinking tokens are billed even if the provider counts them only in its total.
+- A bad key that is reported as error 400, as Gemini does, now falls back to the next provider.
+
+Current Gemini models ignore `temperature`. **Not checked:** a live call, because no key is configured.
+
 ## v0.9 Cascade and recovery
 
 - **Re-prompt recovery:** when a user asks the same thing again, the gateway stops repeating the answer that failed. It evicts the cached answer, then tries a stronger model, then a rewritten prompt, then (if enabled) one clarifying question.
