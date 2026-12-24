@@ -178,7 +178,7 @@ Each bullet under "Issues" below is one GitHub issue, in the order listed. Close
 **Done when**
 - [ ] Full four-configuration table exists; G2 is met or the miss is explained
 - [ ] Detection precision, recall and false-intervention rate are reported
-- [ ] A re-ask never returns the cached answer it is complaining about
+- [x] A re-ask never returns the cached answer it is complaining about
 - [ ] G6 is measured, including the extra cost of interventions
 
 ## v1.0 Hardening and launch

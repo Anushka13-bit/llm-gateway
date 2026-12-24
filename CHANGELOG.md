@@ -2,6 +2,37 @@
 
 What each version added and what was measured. Newest first.
 
+## v0.9 Cascade and recovery
+
+- **Re-prompt recovery:** when a user asks the same thing again, the gateway stops repeating the answer that failed. It evicts the cached answer, then tries a stronger model, then a rewritten prompt, then (if enabled) one clarifying question.
+- Needs `X-Session-Id`, `X-User-Id` or `user` from the client. Redis keeps hashes and embeddings for 10 minutes, never the text.
+- Each conversation has a cap on interventions and on extra cost.
+- `POST /v1/feedback` rates an answer. `GET /admin/frustration` and three dashboard panels show how often users ask again and whether the help worked.
+- **Cascade:** `auto` can answer with the cheap tier and pay for the strong one only if the answer is empty, invalid or unsure. Off by default, because its effect on quality is not measured.
+
+Detection, from `python -m evals.recovery.tune`, on pairs drafted by the author of the rules and not yet reviewed:
+
+| Pairs | Precision | Re-asks found | False interventions |
+|---|---|---|---|
+| 120, used in the design | 100% | 50% | 0% |
+| 80, not used in the design | 100% | 17.6% | 0% |
+
+So today it rarely acts when it should not, but **misses most re-asks**: only exact repeats and complaints are noticed. Reworded questions need a similarity threshold tuned with nomic-embed-text, which was not installed.
+
+**Not shown:** that recovery helps users. The benchmark (`python -m evals.recovery.simulate`) has only run against scripted mock models.
+
+Known limits: rewriting works only if the client sends the earlier messages. While Redis is down, a user who asks again can get the same cached answer.
+
+## Fixes after v0.7
+
+- **Wrong cache hits:** symbols and repeated numbers must now match, so `5+3` and `5-3`, or C++ and C#, no longer share an answer. "Isn’t" with a curly apostrophe counts as "not".
+- **Opt-out:** `cache_answers: false` in `PUT /admin/storage/{tenant_id}` stops caching for a tenant and deletes its saved answers.
+- **Duplicates:** the same question asked many times at once is stored once.
+- Questions such as "What day is it?" are never cached.
+- **Slow lookups:** after a few calls Postgres parsed the embedding again for every entry. With 5,000 entries and realistic vectors the query took 610 ms, over the 500 ms limit, so the cache would have stopped working. It now takes 9 ms (medians, on a busy laptop).
+
+The accuracy table below still holds: the stricter check gives the same result on all 300 labelled pairs.
+
 ## v0.7 Semantic cache
 
 - A question asked again in other words is answered from an earlier answer, at no cost. `X-Gateway-Cache` says `hit`, `miss` or `skip`.

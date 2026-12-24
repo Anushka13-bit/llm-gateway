@@ -85,8 +85,9 @@ async def handle(call: Call, raw: bytes, headers):
         # Placeholders hide what was asked: "[CARD]" stands for any card. Suspicious prompts could
         # plant a bad answer for others.
         unsafe = "redacted" if checks["pii"] else "flagged" if checks["flagged"] else None
-        skip = "bypass" if headers.get("x-cache", "").lower() == "bypass" else unsafe
-        hit = await find_cached(call, req, alias, backends + strong, skip)
+        bypass = headers.get("x-cache", "").lower() == "bypass"
+        off = "bypass" if bypass else None if call.auth.cache_answers else "tenant_off"
+        hit = await find_cached(call, req, alias, backends + strong, off or unsafe)
         if hit:
             return await serve_cached(call, req, hit)
     step = await hold_budget(call, req, alias, backends, strong)

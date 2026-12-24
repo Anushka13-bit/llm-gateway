@@ -107,17 +107,24 @@ class Storage(BaseModel):
 
     prompt_storage: Literal["none", "redacted", "full"]
     retention_days: int = Field(30, gt=0, le=3650)
+    # Left as it is when missing, so changing the other settings cannot turn caching back on.
+    cache_answers: bool | None = None
 
 
 @router.put("/storage/{tenant_id}")
 async def set_storage(tenant_id: int, body: Storage, request: Request):
-    row = await request.app.state.db.fetchrow(
-        "UPDATE tenants SET prompt_storage = $2, retention_days = $3 WHERE id = $1 "
-        "RETURNING id AS tenant_id, name, prompt_storage, retention_days",
-        tenant_id,
-        body.prompt_storage,
-        body.retention_days,
-    )
+    async with request.app.state.db.acquire() as conn, conn.transaction():
+        row = await conn.fetchrow(
+            "UPDATE tenants SET prompt_storage = $2, retention_days = $3, "
+            "cache_answers = COALESCE($4, cache_answers) WHERE id = $1 "
+            "RETURNING id AS tenant_id, name, prompt_storage, retention_days, cache_answers",
+            tenant_id,
+            body.prompt_storage,
+            body.retention_days,
+            body.cache_answers,
+        )
+        if body.cache_answers is False:
+            await conn.execute("DELETE FROM cache_entries WHERE tenant_id = $1", tenant_id)
     if row is None:
         raise GatewayError(404, "No such tenant", "tenant_not_found")
     return dict(row)

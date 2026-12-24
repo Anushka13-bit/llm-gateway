@@ -30,6 +30,7 @@ class Auth:
     monthly_budget_usd: Decimal
     prompt_storage: str
     retention_days: int
+    cache_answers: bool
 
     def may_use(self, alias: str) -> bool:
         return self.allowed_models is None or alias in self.allowed_models
@@ -37,7 +38,7 @@ class Auth:
 
 LOOKUP = """
 SELECT k.id AS key_id, k.tenant_id, t.name AS tenant, k.rpm_limit, k.tpm_limit, k.allowed_models,
-  t.daily_budget_usd, t.monthly_budget_usd, t.prompt_storage, t.retention_days
+  t.daily_budget_usd, t.monthly_budget_usd, t.prompt_storage, t.retention_days, t.cache_answers
 FROM api_keys k JOIN tenants t ON t.id = k.tenant_id
 WHERE k.key_hash = $1 AND k.revoked_at IS NULL
 """
