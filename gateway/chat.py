@@ -11,7 +11,8 @@ from gateway.config import Backend
 from gateway.cost import cost_usd, estimate_prompt, estimate_tokens
 from gateway.errors import GatewayError
 from gateway.providers.base import ProviderError
-from gateway.routing.router import choose_alias, first_success
+from gateway.routing.cascade import escalate
+from gateway.routing.router import choose_alias, complete, first_success
 from gateway.schemas import ChatRequest, ChatResult, StreamEvent, parse_chat_request
 
 router = APIRouter()
@@ -68,25 +69,17 @@ async def handle(call: Call, raw: bytes, bypass_cache: bool):
     if checks["flagged"]:
         call.flag("possible-injection")
     call.keep_prompt(req.messages, redacted=True)
-    alias, backends = route(call, req)
+    alias, backends, strong = route(call, req)
     req.max_tokens = req.max_tokens or state.config.default_max_tokens
     if state.cache:
         # Placeholders hide what was asked: "[CARD]" stands for any card. Suspicious prompts could
         # plant a bad answer for others.
         unsafe = "redacted" if checks["pii"] else "flagged" if checks["flagged"] else None
-        hit = await find_cached(call, req, alias, backends, "bypass" if bypass_cache else unsafe)
+        skip = "bypass" if bypass_cache else unsafe
+        hit = await find_cached(call, req, alias, backends + strong, skip)
         if hit:
             return serve_cached(call, req, hit)
-    await hold_budget(call, req, backends)
-
-    async def answer(backend: Backend, attempt: int) -> ChatResult:
-        call.row |= {"model_used": backend.model, "backend": backend.provider}
-        with call.trace.span(
-            "provider_call", provider=backend.provider, model=backend.model, attempt=attempt
-        ) as attrs:
-            result = await state.providers[backend.provider].complete(req, backend.model)
-            attrs |= {"tokens_in": result.tokens_in, "tokens_out": result.tokens_out}
-            return result
+    await hold_budget(call, req, backends, strong)
 
     async def open_stream(backend: Backend, attempt: int) -> UpstreamStream:
         # Headers are sent with the first chunk, so falling back is only possible until then.
@@ -95,19 +88,25 @@ async def handle(call: Call, raw: bytes, bypass_cache: bool):
         await stream.open()
         return stream
 
+    deadline = asyncio.get_running_loop().time() + state.config.resilience.deadline_s
     try:
-        async with asyncio.timeout(state.config.resilience.deadline_s):
-            backend, reply = await first_success(call, backends, open_stream if req.stream else answer)
+        async with asyncio.timeout_at(deadline):
+            if req.stream:
+                backend, reply = await first_success(call, backends, open_stream)
+            else:
+                # If the whole cheap tier is down, the strong one answers directly.
+                backend, reply = await complete(call, req, backends + strong)
     except ProviderError as exc:
         raise as_gateway_error(exc) from exc
     except TimeoutError as exc:
         raise GatewayError(504, "No provider answered in time", "deadline_exceeded") from exc
+    if strong and backend not in strong:
+        backend, reply = await escalate(call, req, strong, backend, reply, deadline)
     call.headers["X-Gateway-Model"] = backend.model
 
     if req.stream:
         # The generator may never start if the client is already gone, so closing is the response's job.
         return sse.SSEResponse(stream_body(call, req, reply), call.headers, on_close=reply.on_close)
-    call.charge(backend, reply.tokens_in, reply.tokens_out)
     check_output(call, req, reply)
     store_answer(call, req, backend, reply)
     call.headers["X-Gateway-Cost-USD"] = f"{call.cost:.8f}"
@@ -126,7 +125,8 @@ async def find_cached(call: Call, req: ChatRequest, alias: str, backends: list, 
         else:
             scope = cache.scope(req, alias, backends)
             text = req.messages[-1].content
-            hit, call.cache_slot = await cache.lookup(call.auth.tenant_id, scope, text, attrs)
+            if vector := await cache.embed(text, attrs):
+                hit, call.cache_slot = await cache.lookup(call.auth.tenant_id, scope, text, vector, attrs)
             status = "hit" if hit else "miss"
         attrs["status"] = status
     call.row["cache_status"] = call.headers["X-Gateway-Cache"] = status
@@ -182,11 +182,19 @@ def store_answer(call: Call, req: ChatRequest, backend: Backend, answer: ChatRes
     call.state.background.spawn(store)
 
 
-def route(call: Call, req: ChatRequest) -> tuple[str, list[Backend]]:
+def route(call: Call, req: ChatRequest) -> tuple[str, list[Backend], list[Backend]]:
+    """The alias and its backends, then the backends to escalate to if the answer is poor (often none)."""
     tiers = call.state.tiers
-    alias, reason = req.model, "requested"
+    alias, reason, strong = req.model, "requested", []
     if alias == "auto":
-        alias, reason = choose_alias(call.state.config.auto, req, call.auth.tenant)
+        auto = call.state.config.auto
+        alias, reason = choose_alias(auto, req, call.auth.tenant)
+        cascade = auto.cascade
+        # A stream cannot be checked before it is sent.
+        if cascade and not req.stream and (reason == "default" or alias == cascade.cheap):
+            if tiers[cascade.cheap] and tiers[cascade.strong]:
+                alias, strong = cascade.cheap, tiers[cascade.strong]
+                reason = f"{reason}, cascade to {cascade.strong}"
         if not tiers[alias]:
             # The chosen tier has no provider key configured. Any working tier beats an error.
             usable = next((a for a, backends in tiers.items() if backends), alias)
@@ -194,7 +202,7 @@ def route(call: Call, req: ChatRequest) -> tuple[str, list[Backend]]:
     with call.trace.span("route", alias=alias, reason=reason):
         if not tiers[alias]:
             raise GatewayError(503, f"No provider is configured for model: {alias}", "no_backend")
-    return alias, tiers[alias]
+    return alias, tiers[alias], strong
 
 
 def check_output(call: Call, req: ChatRequest, reply: ChatResult) -> None:
@@ -207,10 +215,10 @@ def check_output(call: Call, req: ChatRequest, reply: ChatResult) -> None:
     call.answer = reply.text
 
 
-async def hold_budget(call: Call, req: ChatRequest, backends: list[Backend]) -> None:
-    """Reserve the most this request could cost, at the most expensive backend that might answer."""
+async def hold_budget(call: Call, req: ChatRequest, *stages: list[Backend]) -> None:
+    """Reserve the most this could cost: every stage at the most expensive backend that might answer."""
     prompt = estimate_prompt(req.messages)
-    worst = max(cost_usd(b.price, prompt, req.max_tokens) for b in backends)
+    worst = sum(max(cost_usd(b.price, prompt, req.max_tokens) for b in stage) for stage in stages if stage)
     with call.trace.span("budget", reserved_usd=worst):
         await call.state.limiter.check_tokens(call.auth, prompt)
         call.tokens_held = prompt

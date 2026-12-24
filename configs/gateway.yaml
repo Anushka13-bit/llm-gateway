@@ -24,6 +24,8 @@ auto:
     - {keywords_any: [debug, prove, architecture, refactor, step by step], use: best}
     - {max_prompt_tokens: 300, keywords_any: [summarize, classify, extract, translate], use: fast}
   default: balanced
+  # Off until the eval harness has measured what it does to quality.
+  # cascade: {cheap: fast, strong: best}
 
 guardrails:
   pii: redact        # redact, block or off

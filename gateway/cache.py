@@ -45,6 +45,7 @@ INSERT = """
 INSERT INTO cache_entries
   (tenant_id, scope, fingerprint, embedding, response, model, tokens_in, tokens_out, expires_at)
 VALUES ($1, $2, $3, $4::text::vector, $5, $6, $7, $8, now() + make_interval(hours => $9))
+RETURNING id
 """
 
 
@@ -107,30 +108,34 @@ class SemanticCache:
         ]
         return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
 
-    async def lookup(
-        self, tenant_id: int, scope: str, text: str, attrs: dict
-    ) -> tuple[Hit | None, Slot | None]:
-        """Never raises. When anything goes wrong the request carries on as a miss."""
+    async def embed(self, text: str, attrs: dict) -> list[float] | None:
+        """Never raises. Without a vector the request carries on as a miss."""
         if not self.breaker.allow():
             attrs["error"] = "embeddings_paused"
-            return None, None
+            return None
         try:
             async with asyncio.timeout(self.cfg.timeout_s):
-                vector = json.dumps(await self.provider.embed(text, self.cfg.model))
+                vector = await self.provider.embed(text, self.cfg.model)
         except (ProviderError, TimeoutError) as exc:
             self.breaker.failure()
             attrs["error"] = type(exc).__name__
             log.warning("cache skipped, no embedding: %s", type(exc).__name__)
-            return None, None
+            return None
         except BaseException:
             self.breaker.release()
             raise
         self.breaker.success()
-        slot = Slot(scope, fingerprint(text), vector)
+        return vector
+
+    async def lookup(
+        self, tenant_id: int, scope: str, text: str, vector: list[float], attrs: dict
+    ) -> tuple[Hit | None, Slot | None]:
+        """Never raises. When anything goes wrong the request carries on as a miss."""
+        slot = Slot(scope, fingerprint(text), json.dumps(vector))
         try:
             # shortcut: compares with every entry in the scope. Add an HNSW index per vector size
             # when one scope holds more than about 10,000 entries.
-            rows = await self.db.fetch(LOOKUP, tenant_id, scope, vector, timeout=self.cfg.timeout_s)
+            rows = await self.db.fetch(LOOKUP, tenant_id, scope, slot.vector, timeout=self.cfg.timeout_s)
         except (*DB_ERRORS, TimeoutError) as exc:
             attrs["error"] = type(exc).__name__
             log.warning("cache skipped, lookup failed: %s", type(exc).__name__)
@@ -147,8 +152,20 @@ class SemanticCache:
     async def count_hit(self, entry_id: int) -> None:
         await self.db.execute("UPDATE cache_entries SET hit_count = hit_count + 1 WHERE id = $1", entry_id)
 
-    async def store(self, tenant_id: int, slot: Slot, model: str, answer: ChatResult) -> None:
-        await self.db.execute(
+    async def evict(self, tenant_id: int, entry_id: int, reason: str) -> bool:
+        """Stop serving an entry. True if it was still being served."""
+        done = await self.db.execute(
+            "UPDATE cache_entries SET evicted_reason = $3 "
+            "WHERE id = $1 AND tenant_id = $2 AND evicted_reason IS NULL",
+            entry_id,
+            tenant_id,
+            reason,
+            timeout=self.cfg.timeout_s,
+        )
+        return done == "UPDATE 1"
+
+    async def store(self, tenant_id: int, slot: Slot, model: str, answer: ChatResult) -> int:
+        return await self.db.fetchval(
             INSERT,
             tenant_id,
             slot.scope,

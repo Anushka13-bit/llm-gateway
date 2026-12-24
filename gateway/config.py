@@ -62,9 +62,17 @@ class Rule(Strict):
     use: str
 
 
+class Cascade(Strict):
+    cheap: str
+    strong: str
+
+
 class AutoRouting(Strict):
     rules: list[Rule] = []
     default: str
+    # For requests that are not streamed and that no rule sends to another tier: answer with the cheap
+    # tier, and ask the strong one only if that answer fails a check. Off when missing.
+    cascade: Cascade | None = None
     # Tenant name to alias. Wins over the rules.
     tenants: dict[str, str] = {}
 
@@ -116,6 +124,8 @@ class GatewayConfig(Strict):
                     raise ValueError(f"model '{alias}' uses unknown provider '{backend.provider}'")
         if self.auto:
             targets = {self.auto.default, *(r.use for r in self.auto.rules), *self.auto.tenants.values()}
+            if self.auto.cascade:
+                targets |= {self.auto.cascade.cheap, self.auto.cascade.strong}
             if unknown := targets - set(self.models):
                 raise ValueError(f"auto routing uses unknown models: {', '.join(sorted(unknown))}")
         if self.cache:
