@@ -50,6 +50,4 @@ recovery:
   max_level: 2         # 3 also lets the gateway answer with one clarifying question
   max_interventions: 3 # per conversation, as is the next line
   max_extra_usd: 0.25
-  # Not tuned yet, so reworded questions are not detected: only exact repeats and complaints are.
-  # With nomic-embed-text installed, run python -m evals.recovery.tune and put the value here.
-  similarity: null
+  similarity: 0.73     # for nomic-embed-text. Chosen with: python -m evals.recovery.tune
