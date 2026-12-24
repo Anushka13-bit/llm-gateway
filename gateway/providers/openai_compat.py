@@ -1,31 +1,12 @@
 """Adapter for anything that speaks the OpenAI chat API: hosted providers, Ollama, vLLM, the mock."""
 
 import json
-from contextlib import asynccontextmanager
 
 import httpx
 
 from gateway.config import ProviderConfig
-from gateway.providers.base import ProviderError
+from gateway.providers.base import ProviderError, check_status, upstream_errors
 from gateway.schemas import ChatRequest, ChatResult, StreamEvent
-
-
-@asynccontextmanager
-async def upstream_errors():
-    try:
-        yield
-    except httpx.TimeoutException:
-        raise ProviderError(504, "provider timed out") from None
-    except httpx.TransportError as exc:
-        raise ProviderError(502, f"provider connection failed ({type(exc).__name__})") from None
-    except (KeyError, IndexError, TypeError, json.JSONDecodeError):
-        raise ProviderError(502, "provider sent a response we could not read") from None
-
-
-def check_status(response: httpx.Response) -> None:
-    # The provider's body may echo the prompt, so only its status is kept.
-    if response.status_code != 200:
-        raise ProviderError(response.status_code, f"provider returned HTTP {response.status_code}")
 
 
 class OpenAICompatProvider:
