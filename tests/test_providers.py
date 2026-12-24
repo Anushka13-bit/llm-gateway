@@ -26,11 +26,7 @@ CLAUDE_STREAM = [
 
 def claude(handler) -> AnthropicProvider:
     provider = AnthropicProvider(ProviderConfig(type="anthropic", base_url="https://claude.test"), "secret")
-    provider.client = httpx.AsyncClient(
-        transport=httpx.MockTransport(handler),
-        base_url="https://claude.test",
-        headers=provider.client.headers,
-    )
+    provider.options["transport"] = httpx.MockTransport(handler)
     return provider
 
 

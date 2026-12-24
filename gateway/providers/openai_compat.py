@@ -2,25 +2,15 @@
 
 import json
 
-import httpx
-
 from gateway.config import ProviderConfig
-from gateway.providers.base import ProviderError, check_status, upstream_errors
+from gateway.providers.base import HttpProvider, ProviderError, check_status
 from gateway.schemas import ChatRequest, ChatResult, StreamEvent
 
 
-class OpenAICompatProvider:
+class OpenAICompatProvider(HttpProvider):
     def __init__(self, cfg: ProviderConfig, key: str):
+        super().__init__(cfg, {"Authorization": f"Bearer {key}"} if key else {})
         self.max_tokens_param = cfg.max_tokens_param
-        self.client = httpx.AsyncClient(
-            base_url=cfg.base_url.rstrip("/"),
-            headers={"Authorization": f"Bearer {key}"} if key else {},
-            timeout=httpx.Timeout(cfg.timeout_s, connect=5),
-            limits=httpx.Limits(max_connections=None, max_keepalive_connections=100),
-        )
-
-    async def close(self) -> None:
-        await self.client.aclose()
 
     def payload(self, req: ChatRequest, model: str, stream: bool) -> dict:
         body = {"model": model, "messages": [m.model_dump() for m in req.messages], "stream": stream}
@@ -35,8 +25,8 @@ class OpenAICompatProvider:
         return body
 
     async def complete(self, req: ChatRequest, model: str) -> ChatResult:
-        async with upstream_errors():
-            response = await self.client.post("/chat/completions", json=self.payload(req, model, False))
+        async with self.connect() as client:
+            response = await client.post("/chat/completions", json=self.payload(req, model, False))
             check_status(response)
             data = response.json()
             choice, usage = data["choices"][0], data["usage"]
@@ -48,15 +38,15 @@ class OpenAICompatProvider:
             )
 
     async def embed(self, text: str, model: str) -> list[float]:
-        async with upstream_errors():
-            response = await self.client.post("/embeddings", json={"model": model, "input": text})
+        async with self.connect() as client:
+            response = await client.post("/embeddings", json={"model": model, "input": text})
             check_status(response)
             return response.json()["data"][0]["embedding"]
 
     async def stream(self, req: ChatRequest, model: str):
         async with (
-            upstream_errors(),
-            self.client.stream("POST", "/chat/completions", json=self.payload(req, model, True)) as response,
+            self.connect() as client,
+            client.stream("POST", "/chat/completions", json=self.payload(req, model, True)) as response,
         ):
             check_status(response)
             async for line in response.aiter_lines():
