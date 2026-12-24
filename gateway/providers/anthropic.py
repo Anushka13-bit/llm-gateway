@@ -2,10 +2,8 @@
 
 import json
 
-import httpx
-
 from gateway.config import ProviderConfig
-from gateway.providers.base import ProviderError, check_status, upstream_errors
+from gateway.providers.base import HttpProvider, ProviderError, check_status
 from gateway.schemas import ChatRequest, ChatResult, StreamEvent
 
 API_VERSION = "2026-10-21"
@@ -24,16 +22,9 @@ def finish_reason(stop_reason: str | None) -> str:
     return FINISH.get(stop_reason, "stop")
 
 
-class AnthropicProvider:
+class AnthropicProvider(HttpProvider):
     def __init__(self, cfg: ProviderConfig, key: str):
-        self.client = httpx.AsyncClient(
-            base_url=cfg.base_url.rstrip("/"),
-            headers={"x-api-key": key, "anthropic-version": API_VERSION},
-            timeout=httpx.Timeout(cfg.timeout_s, connect=5),
-        )
-
-    async def close(self) -> None:
-        await self.client.aclose()
+        super().__init__(cfg, {"x-api-key": key, "anthropic-version": API_VERSION})
 
     def payload(self, req: ChatRequest, model: str, stream: bool) -> dict:
         # Temperature is left out on purpose: this API version rejects sampling parameters.
@@ -55,8 +46,8 @@ class AnthropicProvider:
         return body
 
     async def complete(self, req: ChatRequest, model: str) -> ChatResult:
-        async with upstream_errors():
-            response = await self.client.post("/v1/messages", json=self.payload(req, model, False))
+        async with self.connect() as client:
+            response = await client.post("/v1/messages", json=self.payload(req, model, False))
             check_status(response)
             data = response.json()
             return ChatResult(
@@ -68,8 +59,8 @@ class AnthropicProvider:
 
     async def stream(self, req: ChatRequest, model: str):
         async with (
-            upstream_errors(),
-            self.client.stream("POST", "/v1/messages", json=self.payload(req, model, True)) as response,
+            self.connect() as client,
+            client.stream("POST", "/v1/messages", json=self.payload(req, model, True)) as response,
         ):
             check_status(response)
             async for line in response.aiter_lines():

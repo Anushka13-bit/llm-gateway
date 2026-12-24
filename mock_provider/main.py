@@ -54,7 +54,8 @@ def create_app() -> FastAPI:
     async def embeddings(request: Request):
         """Counts words, so texts with the same words match and others do not."""
         body = await request.json()
-        b = behaviours.get(body["model"]) or Behaviour()
+        # MOCK_LATENCY_MS is thinking time. Real embeddings are quick, so it does not apply here.
+        b = behaviours.get(body["model"]) or Behaviour(latency_ms=0)
         await asyncio.sleep(b.latency_ms / 1000)
         if random.random() < b.error_rate:
             return JSONResponse({"error": {"message": "mock failure"}}, status_code=b.error_status)
