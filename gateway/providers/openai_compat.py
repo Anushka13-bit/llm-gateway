@@ -9,6 +9,22 @@ from gateway.providers.base import ProviderError, check_status, upstream_errors
 from gateway.schemas import ChatRequest, ChatResult, StreamEvent
 
 
+async def check(response: httpx.Response) -> None:
+    # Gemini answers 400 to a bad key. That is our fault and not the client's, so the next backend should
+    # be tried. The body is only searched, never kept: it may echo the prompt.
+    if response.status_code == 400 and b"api key" in (await response.aread()).lower().replace(b"_", b" "):
+        raise ProviderError(401, "provider rejected our API key")
+    check_status(response)
+
+
+def billed(usage: dict) -> dict:
+    """Token counts. Hidden thinking is billed as output but may be counted only in the total."""
+    tokens_in, tokens_out = usage.get("prompt_tokens"), usage.get("completion_tokens")
+    if tokens_in is not None:
+        tokens_out = max(tokens_out or 0, (usage.get("total_tokens") or 0) - tokens_in)
+    return {"tokens_in": tokens_in, "tokens_out": tokens_out}
+
+
 class OpenAICompatProvider:
     def __init__(self, cfg: ProviderConfig, key: str):
         self.max_tokens_param = cfg.max_tokens_param
@@ -37,20 +53,21 @@ class OpenAICompatProvider:
     async def complete(self, req: ChatRequest, model: str) -> ChatResult:
         async with upstream_errors():
             response = await self.client.post("/chat/completions", json=self.payload(req, model, False))
-            check_status(response)
+            await check(response)
             data = response.json()
             choice, usage = data["choices"][0], data["usage"]
+            usage["prompt_tokens"]  # an answer without usage cannot be billed, so it is an error
             return ChatResult(
-                text=choice["message"]["content"] or "",
-                tokens_in=usage["prompt_tokens"],
-                tokens_out=usage["completion_tokens"],
+                # Left out when thinking used up max_tokens.
+                text=choice["message"].get("content") or "",
+                **billed(usage),
                 finish_reason=choice.get("finish_reason") or "stop",
             )
 
     async def embed(self, text: str, model: str) -> list[float]:
         async with upstream_errors():
             response = await self.client.post("/embeddings", json={"model": model, "input": text})
-            check_status(response)
+            await check(response)
             return response.json()["data"][0]["embedding"]
 
     async def stream(self, req: ChatRequest, model: str):
@@ -58,7 +75,7 @@ class OpenAICompatProvider:
             upstream_errors(),
             self.client.stream("POST", "/chat/completions", json=self.payload(req, model, True)) as response,
         ):
-            check_status(response)
+            await check(response)
             async for line in response.aiter_lines():
                 if not line.startswith("data:"):
                     continue
@@ -69,11 +86,9 @@ class OpenAICompatProvider:
                 if "error" in chunk:
                     raise ProviderError(502, "provider failed during the stream")
                 choice = chunk["choices"][0] if chunk.get("choices") else {}
-                usage = chunk.get("usage") or {}
                 yield StreamEvent(
                     delta=(choice.get("delta") or {}).get("content") or "",
-                    tokens_in=usage.get("prompt_tokens"),
-                    tokens_out=usage.get("completion_tokens"),
+                    **billed(chunk.get("usage") or {}),
                     finish_reason=choice.get("finish_reason"),
                 )
             raise ProviderError(502, "provider ended the stream early")

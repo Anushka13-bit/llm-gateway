@@ -339,7 +339,7 @@ Prices and Claude behaviour were checked against the Claude docs on 2026-12-24.
 
 | Decision | Default if not changed | Needed by |
 |---|---|---|
-| Second hosted provider | Any OpenAI-compatible one, reusing that adapter. It must not be Claude, since it also supplies the judge | v0.2 |
+| Second hosted provider | **Gemini**, chosen 2026-12-24, through its OpenAI-compatible endpoint. It can judge Claude answers, and Claude can judge its answers | v0.2 |
 | Tier models | `fast`: Ollama, then Haiku 5.5; `balanced`: Sonnet 5.6; `best`: Opus 5.6 | v0.2 |
 | Tool calling | Rejected with a 400 in v1 | v0.2 |
 | Hosting for the demo | Local Docker Compose and a video | v1.0 |
