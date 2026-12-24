@@ -46,7 +46,14 @@ def create_app(settings: Settings | None = None, config: GatewayConfig | None = 
         await state.limiter.close()
         await state.db.close()
 
-    app = FastAPI(title="LLM Gateway", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(
+        title="LLM Gateway",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        max_body_size=config.max_body_bytes,
+    )
     install_error_handlers(app)
     app.include_router(chat.router)
     app.include_router(admin.router)

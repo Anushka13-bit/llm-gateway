@@ -6,6 +6,8 @@ Patterns are anchored at both ends, so a long number is never partly matched and
 import json
 import logging
 import re
+import time
+from contextvars import ContextVar
 
 import jsonschema
 from referencing import Registry
@@ -157,19 +159,43 @@ def clean_output(cfg: Guardrails, text: str) -> tuple[str, list[str]]:
     return text, kinds
 
 
+CHECK_S = 0.05
+_deadline: ContextVar[float] = ContextVar("deadline")
+
+
+def _timed(check):
+    def run(*args):
+        if time.perf_counter() > _deadline.get():
+            raise TimeoutError
+        yield from check(*args) or ()
+
+    return run
+
+
+# A small schema can take hours to check, for example with references that double at every level. That
+# would stop the whole gateway, so the check gives up after CHECK_S.
+SchemaCheck = jsonschema.validators.extend(
+    jsonschema.Draft202012Validator,
+    {name: _timed(check) for name, check in jsonschema.Draft202012Validator.VALIDATORS.items()},
+)
+
+
 def valid_json(req: ChatRequest, text: str) -> bool:
     """True if the text parses, and matches the client's schema when there is one."""
     try:
         data = json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         return False
-    schema = (req.response_format.get("json_schema") or {}).get("schema")
-    # A client's regular expression could hang the whole gateway, so such schemas are only parsed.
-    if not schema or '"pattern' in json.dumps(schema):
+    schema = (req.response_format.get("json_schema") or {}).get("schema") or {}
+    schema = {k: v for k, v in schema.items() if k != "$schema"}
+    # A client's regular expression could hang the whole gateway, and a nested "$schema" would switch to a
+    # validator without the time limit. Such schemas are only parsed.
+    if re.search(r'"(pattern|\$schema")', json.dumps(schema)):
         return True
     try:
         # The empty registry stops a schema from making the gateway fetch remote references.
-        jsonschema.Draft202012Validator(schema, registry=Registry()).validate(data)
+        _deadline.set(time.perf_counter() + CHECK_S)
+        SchemaCheck(schema, registry=Registry()).validate(data)
     except jsonschema.ValidationError:
         return False
     except Exception as exc:

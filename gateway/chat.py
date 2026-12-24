@@ -1,7 +1,10 @@
 import asyncio
+import json
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from starlette.exceptions import HTTPException
+from starlette.requests import ClientDisconnect
 
 from gateway import guardrails, sse
 from gateway.auth import Auth, authenticate
@@ -45,6 +48,13 @@ async def chat(request: Request, auth: Auth = Depends(authenticate)):
         call.finish("rejected" if exc.status < 500 else "error", exc.status, exc.code)
         exc.headers |= call.headers
         raise
+    except HTTPException as exc:
+        # Raised while reading a body that is over the size limit.
+        call.finish("rejected", exc.status_code, "request_too_large")
+        raise
+    except ClientDisconnect:
+        call.finish("cancelled", 400, "client_disconnected")
+        return Response(status_code=400)  # nobody is left to read it
     except BaseException:
         call.finish("error", 500, "internal_error")
         raise
@@ -210,6 +220,8 @@ def check_output(call: Call, req: ChatRequest, reply: ChatResult) -> None:
 async def hold_budget(call: Call, req: ChatRequest, backends: list[Backend]) -> None:
     """Reserve the most this request could cost, at the most expensive backend that might answer."""
     prompt = estimate_prompt(req.messages)
+    if req.response_format:
+        prompt += estimate_tokens(json.dumps(req.response_format))  # a schema is billed as input
     worst = max(cost_usd(b.price, prompt, req.max_tokens) for b in backends)
     with call.trace.span("budget", reserved_usd=worst):
         await call.state.limiter.check_tokens(call.auth, prompt)

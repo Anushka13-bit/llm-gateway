@@ -40,7 +40,7 @@ class StreamOptions(_Request):
 
 
 class ChatRequest(_Request):
-    model: str
+    model: str = Field(max_length=200)
     messages: list[Message] = Field(min_length=1)
     temperature: float | None = Field(default=None, ge=0, le=2)
     max_tokens: int | None = Field(default=None, gt=0)
@@ -49,6 +49,29 @@ class ChatRequest(_Request):
     stream_options: StreamOptions = StreamOptions()
     response_format: dict | None = None
     user: str | None = None
+
+    @field_validator("model")
+    @classmethod
+    def no_nul(cls, value):
+        # Postgres cannot store it, and the request would go unlogged.
+        if "\0" in value:
+            raise ValueError("must not contain a NUL character")
+        return value
+
+    @field_validator("response_format")
+    @classmethod
+    def known_format(cls, value):
+        # A bad format must fail here. Inside an adapter it would look like a broken provider, and a few
+        # of those would pause that provider for every tenant.
+        if value is None:
+            return value
+        if value.get("type") not in ("text", "json_object", "json_schema"):
+            raise ValueError("type must be text, json_object or json_schema")
+        if value["type"] == "json_schema":
+            spec = value.get("json_schema")
+            if not isinstance(spec, dict) or not isinstance(spec.get("schema") or {}, dict):
+                raise ValueError("json_schema must be an object, and so must its schema")
+        return value
 
     @model_validator(mode="after")
     def one_token_limit(self):
