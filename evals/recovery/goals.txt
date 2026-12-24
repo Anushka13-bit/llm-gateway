@@ -1,0 +1,102 @@
+# DRAFT, NOT YET REVIEWED BY A HUMAN. 100 things a simulated user wants to find out.
+# first question | same question in other words | detail given when asked | regular expression a useful answer must match
+How do I undo my last git commit? | How can I take back the most recent commit in git? | I want to keep my changes staged | reset --soft
+How do I delete a branch in git? | git: remove a branch | The branch is on the remote called origin | push .*(--delete|-d |:)
+How do I list all branches in git? | Show every git branch | Include the remote ones | branch (-a|--all)
+How do I see what changed in git? | git: view my changes | Only the changes that are already staged | --(staged|cached)
+How do I rename a file in git? | Move a file in git | The file is tracked already | git mv
+How do I ignore a file in git? | Stop git from tracking a file | It is already committed | rm .*--cached
+How do I save unfinished work in git? | Put my changes aside in git | Include files git does not track yet | stash .*(-u|--include-untracked|--all|-a)
+How do I find who wrote a line in git? | git: author of a line | I know the file name | blame
+How do I copy one commit to another branch? | git: bring a single commit over | I have the commit hash | cherry-pick
+How do I update my branch with main? | git: get the latest main into my branch | I want a linear history | rebase
+How do I sort a list in Python? | Python: put a list in order | Largest first, without changing the original | sorted\(.*reverse ?= ?True
+How do I remove duplicates from a Python list? | Python list without repeated items | Keep the original order | dict\.fromkeys|seen
+How do I read a file in Python? | Python: open a file | Line by line, because it is huge | for .* in
+How do I join strings in Python? | Python: combine a list of strings | Put a comma between them | \.join\(
+How do I count items in a Python list? | Python: how often each item occurs | I want the most common one | Counter|most_common
+How do I round a number in Python? | Python rounding | Always up | ceil
+How do I copy a list in Python? | Python: duplicate a list | It contains other lists | deepcopy
+How do I get today's date in Python? | Python current date | As a string like 2026-12-24 | isoformat|strftime
+How do I merge two dictionaries in Python? | Python: combine two dicts | Python 3.9 or newer | \||\*\*
+How do I run a command from Python? | Python: call a shell command | I need its output | subprocess.*(capture_output|check_output|PIPE)|capture_output
+How do I parse JSON in Python? | Python: turn JSON into a dict | It is in a string, not in a file | json\.loads
+How do I check if a key is in a dict? | Python: does this dictionary have a key | With a default when it is missing | \.get\(
+How do I make a virtual environment? | Set up an isolated Python environment | With the standard library only | -m venv
+How do I reverse a string in Python? | Python: string backwards | With slicing | \[::-1\]
+How do I pause a Python program? | Python: wait for a while | It is inside an async function | asyncio\.sleep
+How do I find a process on a port? | What is using my port? | Port 8080 on a Mac | lsof
+How do I kill a process on Linux? | Stop a Linux program that hangs | A normal kill does not stop it | kill -(9|KILL|SIGKILL)|SIGKILL
+How do I find large files on Linux? | Which files take up space on Linux? | Bigger than 100 MB, in my home folder | find .*-size
+How do I make a script executable? | Linux: let me run my script | It is a bash script | chmod .*x
+How do I search text in files on Linux? | Find a word in many files | Also in the folders below | grep .*(-r|-R|--recursive)
+How do I see free disk space on Linux? | How full is my Linux disk? | In a readable unit | df -\w*h
+How do I follow a log file? | Watch a log as it grows | The file is rotated every night | tail .*(-F|--follow=name)
+How do I copy a file to a server? | Send a file to another machine | Over SSH | scp|rsync|sftp
+How do I schedule a job on Linux? | Run a command regularly on Linux | Every 15 minutes, with cron | \*/15
+How do I count lines in a file on Linux? | Number of lines in a file | From the shell | wc -l
+How do I extract a tar file? | Unpack an archive on Linux | It ends in .tar.gz | tar .*x
+How do I create a symlink? | Linux: link to another folder | A soft link | ln .*-\w*s
+How do I see running containers? | List my Docker containers | Also the stopped ones | docker (ps|container ls) .*(-a|--all)
+How do I open a shell in a container? | Get inside a Docker container | It is running already | docker exec
+How do I free Docker disk space? | Docker uses too much space | Remove everything unused | prune
+How do I join two tables in SQL? | SQL: combine two tables | Keep rows without a match on the left | LEFT (OUTER )?JOIN
+How do I count rows in SQL? | SQL: number of rows | Per customer | GROUP BY
+How do I remove duplicate rows in SQL? | SQL: show each row once | Only in the result, not in the table | DISTINCT
+How do I get the top rows in SQL? | SQL: first ten results | In Postgres, newest first | LIMIT
+How do I filter groups in SQL? | SQL: condition on a count | Only customers with more than five orders | HAVING
+How do I speed up a SQL query? | My SQL query is slow | It filters on one column | INDEX
+How do I handle null in SQL? | SQL: replace missing values | Use zero instead | COALESCE|IFNULL
+How do I add a column in SQL? | SQL: extend a table | A text column | ALTER TABLE
+How do I update rows in SQL? | SQL: change existing values | Only where the id is 5 | UPDATE .*|SET
+How do I export a Postgres table? | Get data out of Postgres | As a CSV file | COPY
+How do I center a div? | CSS: put a box in the middle | Horizontally and vertically, with flexbox | align-items
+How do I make text bold in CSS? | CSS: heavier text | Only that property | font-weight
+How do I hide an element in CSS? | CSS: make something invisible | It must not take up space | display: ?none
+How do I round corners in CSS? | CSS: soft corners | On a button | border-radius
+How do I select an element in JavaScript? | JavaScript: get a page element | By its id | getElementById|querySelector
+How do I wait for a promise? | JavaScript: result of async code | In an async function | await
+How do I loop over an array in JavaScript? | JavaScript: go through a list | I need a new array back | \.map\(
+How do I copy an object in JavaScript? | JavaScript: clone an object | It has nested objects | structuredClone|JSON\.parse
+How do I turn a string into a number in JavaScript? | JavaScript: parse a number | It is a whole number | parseInt|Number\(
+How do I remove an item from an array in JavaScript? | JavaScript: delete from a list | Without changing the original | \.filter\(
+What is the capital of Australia? | Australia's capital city | The seat of government | Canberra
+What is the capital of Turkey? | Turkey's capital city | The seat of government | Ankara
+What is the capital of Canada? | Canada's capital city | The seat of government | Ottawa
+What is the capital of Brazil? | Brazil's capital city | Since 1960 | Bras[ií]lia
+What is the largest ocean? | Which ocean is the biggest? | By area | Pacific
+What is the longest river in Asia? | Asia's longest river | It is in China | Yangtze
+What is the smallest country? | Which country is the smallest? | By area | Vatican
+What is the tallest mountain in Africa? | Africa's highest peak | It is in Tanzania | Kilimanjaro
+What is the chemical symbol for gold? | Gold's symbol | In the periodic table | \bAu\b
+What is the chemical symbol for iron? | Iron's symbol | In the periodic table | \bFe\b
+What is the boiling point of water? | When does water boil? | In Fahrenheit, at sea level | 212
+What is the freezing point of water? | When does water freeze? | In Fahrenheit | \b32\b
+How far is the Moon? | Distance from Earth to the Moon | On average, in kilometres | 384[, ]?\d{3}
+How fast is light? | Speed of light | In metres per second | 299[, ]?792[, ]?458|3 ?(x|×) ?10
+How many bones does a person have? | Number of human bones | An adult | \b206\b
+How many chromosomes do humans have? | Human chromosome count | In a normal cell | \b46\b|\b23 pairs\b
+Who wrote Hamlet? | Author of Hamlet | The play | Shakespeare
+Who painted the Mona Lisa? | Mona Lisa's painter | The original | Leonardo|Vinci
+Who discovered penicillin? | Penicillin's discoverer | In 1928 | Fleming
+Who was first on the Moon? | First person to walk on the Moon | In 1969 | Armstrong
+When did World War II end? | End of the second world war | The year | 1945
+When did the Berlin Wall fall? | Fall of the Berlin Wall | The year | 1989
+When did the Titanic sink? | Titanic sinking | The year | 1912
+What does HTTP 404 mean? | Meaning of status 404 | On a website | [Nn]ot [Ff]ound
+What does HTTP 429 mean? | Meaning of status 429 | From an API | [Tt]oo [Mm]any [Rr]equests|rate
+What does HTTP 401 mean? | Meaning of status 401 | From an API | [Uu]nauthori[sz]ed|authenticat
+What port does HTTPS use? | HTTPS port number | By default | \b443\b
+What port does SSH use? | SSH port number | By default | \b22\b
+What port does Postgres use? | Postgres port number | By default | \b5432\b
+How many bytes are in a kibibyte? | Size of a kibibyte | In bytes | 1[, ]?024
+How many ounces are in a cup? | Cup to ounces | US fluid ounces | \b8\b|eight
+How many centimetres are in an inch? | Inch to centimetres | Exactly | 2\.54
+How many miles are in a marathon? | Marathon distance | To one decimal | 26\.2
+How many kilometres are in a mile? | Mile to kilometres | To one decimal | 1\.6
+How many days are in a leap year? | Leap year length | In days | \b366\b
+What is 15 percent of 240? | 240 times 15 percent | Just the number | \b36\b
+What is the square root of 144? | Root of 144 | The positive one | \b12\b|twelve
+What is 7 times 8? | Seven multiplied by eight | Just the number | \b56\b
+What is the next prime after 13? | First prime above 13 | Just the number | \b17\b|seventeen
+What is the time complexity of binary search? | How does binary search scale? | Worst case, in big O | log

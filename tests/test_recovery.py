@@ -7,9 +7,10 @@ import pytest
 import redis
 from pydantic import ValidationError
 
-from gateway.config import GatewayConfig, RecoveryConfig
+from evals.recovery.simulate import ScriptedModels, goals, mock_config, run_setup
+from gateway.config import GatewayConfig, RecoveryConfig, Settings
 from gateway.recovery import CLARIFY, REWRITE, Check, Question
-from tests.conftest import REDIS_URL, backend, base_config, eventually, request_row, seen, sql
+from tests.conftest import DATABASE_URL, REDIS_URL, backend, base_config, eventually, request_row, seen, sql
 from tests.test_cache import CACHE, QUESTION, REWORDED, entries
 from tests.test_limits import DEAD_REDIS, set_budget, settled
 
@@ -440,3 +441,24 @@ def test_ladder_climbs_one_step_at_a_time(make_gateway, make_client, mock):
     for text in (QUESTION, WRONG, WRONG, WRONG):
         ask(client, text, model="small")
     assert [r["model"] for r in seen(mock)] == ["small", "middle", "large", "large"]
+
+
+# --- The benchmark
+
+
+def test_benchmark_counts_messages_and_respects_its_cap(database, mock_url, mock):
+    settings = Settings(
+        admin_token="benchmark-test-token", database_url=DATABASE_URL, redis_url=REDIS_URL, _env_file=None
+    )
+    config, models, four = mock_config(mock_url), ScriptedModels(mock_url), goals()[:4]
+    assert len(goals()) == 100
+
+    def run(setup: str, cap: str) -> dict:
+        return run_setup(setup, config, settings, four, Decimal(cap), models)
+
+    plain, helped, broke = run("none", "1"), run("escalate", "1"), run("escalate", "0.000001")
+    assert plain["interventions"] == 0 and Decimal(plain["extra_cost_usd"]) == 0
+    assert helped["interventions"] > 0
+    assert 0 < Decimal(helped["extra_cost_usd"]) < Decimal(helped["cost_usd"])
+    assert helped["messages_per_goal"] < plain["messages_per_goal"]
+    assert broke["stopped_at_cap"] and Decimal(broke["cost_usd"]) == 0
