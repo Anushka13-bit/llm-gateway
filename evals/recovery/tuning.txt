@@ -1,0 +1,123 @@
+# DRAFT LABELS, NOT YET REVIEWED BY A HUMAN. Written by the author of the rules in gateway/recovery.py, so
+# scores on this file are optimistic. Someone else should check every label before the numbers are quoted.
+# label | previous message | next message.  R: retry of the same question. F: genuine follow-up. N: new topic.
+R | How do I undo my last git commit? | That's wrong, I want to undo the last commit but keep my changes
+R | What is the capital of Australia? | No, that's not right. What is Australia's capital?
+R | How do I center a div in CSS? | That didn't work. How do I center a div?
+R | Convert 5 miles to kilometres | wrong answer
+R | How do I freeze the top row in Excel? | That is not what I asked. I want the top row to stay visible when I scroll
+R | Why is my Docker container exiting immediately? | You misunderstood, the container starts and then stops straight away. Why?
+R | How do I remove duplicates from a Python list? | It still doesn't work, I need duplicates removed from a list
+R | Write a regex for a US zip code | Try again, the regex must match US zip codes
+R | What year did the Titanic sink? | Are you sure? What year did the Titanic go down?
+R | How do I schedule a cron job every 15 minutes? | I meant a cron job that runs every quarter of an hour
+R | How do I export a table from Postgres to CSV? | that's not helpful
+R | How do I cancel my subscription? | I already told you I want to cancel my subscription, how do I do it?
+R | Summarise the plot of Hamlet in two lines | That's too long, I asked for two lines. Summarise Hamlet
+R | How do I mount a USB drive on Linux? | your answer is incorrect, mounting a USB drive on Linux needs something else
+R | What does the yield keyword do in Python? | I don't think that's correct. What does yield do in Python?
+R | How do I rename a branch in git? | doesn't work. how can I rename a git branch?
+R | How do I reset an iPhone without a password? | Not what I'm looking for. How can I factory reset an iPhone when I forgot the passcode?
+R | How many calories are in a banana? | That can't be right, how many calories does a banana have?
+R | What is the boiling point of ethanol? | You didn't answer my question
+R | How do I merge two dictionaries in Python? | that gives me the same error, how do I merge two dicts?
+R | How do I turn off notifications on Slack? | No, I said turn OFF Slack notifications
+R | How do I reverse a string in JavaScript? | how to reverse a string in javascript
+R | What's the best way to learn Spanish? | How should I go about learning Spanish?
+R | How do I speed up a slow SQL query? | My SQL query is slow, how can I make it faster?
+R | What is a closure in JavaScript? | Explain JavaScript closures to me
+R | How do I check which process is using port 8080? | find what is running on port 8080
+R | How do I make sourdough starter? | What are the steps for a sourdough starter?
+R | Why is the sky blue? | What makes the sky look blue?
+R | How do I read a JSON file in Python? | python load json from a file
+R | How do I get a refund for my order? | I want my money back for my order, what do I do?
+R | How do I write a cover letter for an internship? | Help me write an internship cover letter
+R | What does HTTP 502 mean? | Meaning of a 502 bad gateway error
+R | How do I add a user to a Linux group? | command to put a user in a group on linux
+R | How do I fix a leaking tap? | My tap keeps dripping, how do I repair it?
+R | How do I find the length of an array in Java? | How do I find the length of an array in Java?
+R | What is the difference between TCP and UDP? | tcp vs udp differences
+R | How do I set an environment variable on Windows? | Windows: how to define an environment variable
+R | How do I disable dark mode in VS Code? | Switch VS Code out of dark mode
+R | What is the time complexity of quicksort? | quicksort big O
+R | How do I stop my cat scratching the sofa? | My cat keeps clawing the couch, how can I make it stop?
+R | How do I compress a PDF? | reduce the file size of a pdf
+R | Who wrote Pride and Prejudice? | Pride and Prejudice was written by whom?
+R | How do I parse a date in Python? | How can I turn a string into a date in Python?
+R | How do I negotiate a higher salary? | What should I say to get a better salary offer?
+R | How do I squash commits in git? | combine several git commits into one
+R | How do I install Redis on Ubuntu? | How do I install Redis on Ubuntu?
+R | How do I enable SSH on a Raspberry Pi? | raspberry pi turn on ssh
+R | What is overfitting in machine learning? | Can you explain overfitting?
+R | How do I sort a dictionary by value? | You're not listening. Sort by value, not by key
+R | How do I find large files on a Mac? | Nope, that lists small files too. How do I find only the large files on a Mac?
+F | How do I undo my last git commit? | What if I have already pushed it?
+F | What is the capital of Australia? | What is its population?
+F | How do I center a div in CSS? | Great, how do I also center the text inside it?
+F | How do I freeze the top row in Excel? | And how do I freeze the first column?
+F | How do I remove duplicates from a Python list? | Does that keep the original order?
+F | Write a regex for a US zip code | Now extend it to Canadian postal codes
+F | What year did the Titanic sink? | How many people survived?
+F | How do I schedule a cron job every 15 minutes? | How do I see the output of the job?
+F | How do I export a table from Postgres to CSV? | Can I include only some of the columns?
+F | What does the yield keyword do in Python? | How is that different from return?
+F | How do I rename a branch in git? | Do my teammates need to do anything after that?
+F | What is the boiling point of ethanol? | What about methanol?
+F | How do I merge two dictionaries in Python? | Which value wins if both have the same key?
+F | How do I reverse a string in JavaScript? | How do I check whether it is a palindrome?
+F | What does HTTP 502 mean? | What does HTTP 503 mean?
+F | How do I turn off notifications on Slack? | How do I turn them back on later?
+F | How do I speed up a slow SQL query? | When would an index make it slower?
+F | What is a closure in JavaScript? | Show me an example with a counter
+F | How do I check which process is using port 8080? | How do I kill that process?
+F | How do I make sourdough starter? | How often do I feed it?
+F | Why is the sky blue? | Then why are sunsets red?
+F | How do I read a JSON file in Python? | What is the way to write one?
+F | How do I add a user to a Linux group? | How do I remove a user from a group?
+F | What is the difference between TCP and UDP? | Which one does DNS use?
+F | What is the time complexity of quicksort? | And what is it for merge sort?
+F | How do I compress a PDF? | Will the images look worse?
+F | How do I parse a date in Python? | What is wrong with using strptime for that?
+F | How do I squash commits in git? | What happens if something goes wrong halfway?
+F | How do I install Redis on Ubuntu? | How do I make it start at boot?
+F | What is overfitting in machine learning? | How do I detect it?
+F | How do I sort a dictionary by value? | Can I sort it in descending order?
+F | How do I find large files on a Mac? | Is it safe to delete the ones in Caches?
+F | Convert 5 miles to kilometres | Convert 8 miles to kilometres
+F | How do I write a cover letter for an internship? | Make it shorter and more formal
+F | Why is my Docker container exiting immediately? | Thanks, that was right. How do I keep it running in the background?
+F | How do I enable SSH on a Raspberry Pi? | Perfect. How do I copy a file to it?
+F | How do I negotiate a higher salary? | What if they say no?
+F | Who wrote Pride and Prejudice? | What else did she write?
+F | How do I fix a leaking tap? | Which tools do I need?
+F | How do I get a refund for my order? | How long does the refund take?
+N | How do I undo my last git commit? | What should I cook for dinner with chickpeas?
+N | What is the capital of Australia? | How do I tie a bow tie?
+N | How do I center a div in CSS? | Explain what a mortgage is
+N | How do I remove duplicates from a Python list? | Suggest a name for a coffee shop
+N | Write a regex for a US zip code | Who painted Guernica?
+N | What year did the Titanic sink? | How do I create a virtual environment in Python?
+N | How do I cancel my subscription? | What are the opening hours of the support line?
+N | How do I schedule a cron job every 15 minutes? | Translate good morning to Japanese
+N | How do I mount a USB drive on Linux? | What is the difference between a crocodile and an alligator?
+N | How do I rename a branch in git? | My unit test fails with a wrong type error, how do I debug it?
+N | How many calories are in a banana? | How do I open a savings account?
+N | What does HTTP 502 mean? | Write a birthday message for my sister
+N | How do I turn off notifications on Slack? | How do I turn off notifications on my iPhone?
+N | How do I reverse a string in JavaScript? | How do I reverse a car into a parking space?
+N | What's the best way to learn Spanish? | What's the best way to learn to swim?
+N | How do I speed up a slow SQL query? | Is it wrong to eat pasta for breakfast?
+N | Why is the sky blue? | How do vaccines work?
+N | How do I read a JSON file in Python? | Why does my car not start when it is cold?
+N | How do I get a refund for my order? | How do I add a second delivery address?
+N | How do I fix a leaking tap? | Which is the largest planet?
+N | What is the difference between TCP and UDP? | What is the difference between jam and marmalade?
+N | How do I disable dark mode in VS Code? | Recommend three science fiction novels
+N | How do I stop my cat scratching the sofa? | Fix this sentence: she don't like apples
+N | How do I compress a PDF? | How do I grow tomatoes on a balcony?
+N | How do I install Redis on Ubuntu? | How do I install a washing machine?
+N | What is overfitting in machine learning? | Plan a three day trip to Rome
+N | How do I find large files on a Mac? | What are the symptoms of low iron?
+N | How do I squash commits in git? | How do I make a squash soup?
+N | Who wrote Pride and Prejudice? | How do I calculate compound interest?
+N | How do I parse a date in Python? | Give me ideas for a first date
