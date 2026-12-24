@@ -18,14 +18,14 @@ Current Gemini models ignore `temperature`. **Not checked:** a live call, becaus
 - `POST /v1/feedback` rates an answer. `GET /admin/frustration` and three dashboard panels show how often users ask again and whether the help worked.
 - **Cascade:** `auto` can answer with the cheap tier and pay for the strong one only if the answer is empty, invalid or unsure. Off by default, because its effect on quality is not measured.
 
-Detection, from `python -m evals.recovery.tune`, on pairs drafted by the author of the rules and not yet reviewed:
+Detection, from `python -m evals.recovery.tune` with nomic-embed-text at 0.73, on pairs drafted by the author of the rules and not yet reviewed:
 
 | Pairs | Precision | Re-asks found | False interventions |
 |---|---|---|---|
-| 120, used in the design | 100% | 50% | 0% |
-| 80, not used in the design | 100% | 17.6% | 0% |
+| 120, used in the design | 94.1% | 96.0% | 4.3% |
+| 80, not used in the design | 95.8% | 67.6% | 2.2% |
 
-So today it rarely acts when it should not, but **misses most re-asks**: only exact repeats and complaints are noticed. Reworded questions need a similarity threshold tuned with nomic-embed-text, which was not installed.
+Without embeddings, only exact repeats and complaints are noticed, and the second row drops to 17.6% found. A reworded question asked more than a minute later only skips the cache. It does not move to a stronger model.
 
 **Not shown:** that recovery helps users. The benchmark (`python -m evals.recovery.simulate`) has only run against scripted mock models.
 
