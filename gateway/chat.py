@@ -3,7 +3,7 @@ import asyncio
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
-from gateway import sse
+from gateway import guardrails, sse
 from gateway.auth import Auth, authenticate
 from gateway.call import Call
 from gateway.config import Backend
@@ -59,6 +59,12 @@ async def handle(call: Call, raw: bytes):
         raise GatewayError(400, f"Unknown model: {req.model}", "unknown_model")
     if not call.auth.may_use(req.model):
         raise GatewayError(403, f"This key may not use model: {req.model}", "model_not_allowed")
+    call.keep_prompt(req.messages, redacted=False)
+    with call.trace.span("guardrails") as attrs:
+        attrs |= guardrails.check_input(state.config.guardrails, req)
+    if attrs["flagged"]:
+        call.flag("possible-injection")
+    call.keep_prompt(req.messages, redacted=True)
     backends = route(call, req)
     req.max_tokens = req.max_tokens or state.config.default_max_tokens
     await hold_budget(call, req, backends)
@@ -92,6 +98,7 @@ async def handle(call: Call, raw: bytes):
         # The generator may never start if the client is already gone, so closing is the response's job.
         return sse.SSEResponse(stream_body(call, req, reply), call.headers, on_close=reply.on_close)
     call.charge(backend, reply.tokens_in, reply.tokens_out)
+    check_output(call, req, reply)
     call.headers["X-Gateway-Cost-USD"] = f"{call.cost:.8f}"
     call.finish("ok", 200)
     return JSONResponse(sse.full_response(call.completion_id, req.model, reply), headers=call.headers)
@@ -110,6 +117,16 @@ def route(call: Call, req: ChatRequest) -> list[Backend]:
         if not tiers[alias]:
             raise GatewayError(503, f"No provider is configured for model: {alias}", "no_backend")
     return tiers[alias]
+
+
+def check_output(call: Call, req: ChatRequest, reply: ChatResult) -> None:
+    with call.trace.span("output_check") as attrs:
+        reply.text, attrs["redacted"] = guardrails.clean_output(call.state.config.guardrails, reply.text)
+        if req.wants_json:
+            attrs["valid_json"] = guardrails.valid_json(req, reply.text)
+            if not attrs["valid_json"]:
+                call.flag("invalid-json")
+    call.answer = reply.text
 
 
 async def hold_budget(call: Call, req: ChatRequest, backends: list[Backend]) -> None:
@@ -174,6 +191,7 @@ class UpstreamStream:
         if self.charged:
             return
         self.charged = True
+        self.call.answer = self.text
         estimated = self.tokens_in is None or self.tokens_out is None
         if self.tokens_in is None:
             self.tokens_in = estimate_prompt(self.req.messages)
@@ -195,6 +213,9 @@ async def stream_body(call: Call, req: ChatRequest, stream: UpstreamStream):
         async for text in stream.deltas():
             yield chunk({"content": text})
         stream.charge()
+        # The text has already been sent, so for streams this is a record and not a filter.
+        if req.wants_json:
+            call.trace.add("output_check", 0, valid_json=guardrails.valid_json(req, stream.text))
         yield chunk({}, stream.finish_reason)
         if req.stream_options.include_usage:
             usage = sse.usage_body(stream.tokens_in, stream.tokens_out)

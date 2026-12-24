@@ -48,7 +48,7 @@ def test_falls_back_and_shows_failed_attempts(start, mock, stream):
     assert response.status_code == 200
     assert response.headers["x-gateway-model"] == "secondary"
     assert request_row(response)["model_used"] == "secondary"
-    names = [s["name"] for s in spans(response)]
+    names = [s["name"] for s in spans(response) if s["name"] != "output_check"]
     assert names[-4:] == ["provider_call", "backoff", "provider_call", "provider_call"]
 
 

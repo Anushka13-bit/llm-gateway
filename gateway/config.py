@@ -79,6 +79,14 @@ class Resilience(Strict):
     breaker_cooldown_s: float = 20
 
 
+class Guardrails(Strict):
+    pii: Literal["redact", "block", "off"] = "redact"
+    injection: Literal["flag", "block", "off"] = "flag"
+    injection_threshold: float = 0.5
+    # Off by default: redacting answers breaks legitimate ones, such as a support address.
+    output_pii: Literal["redact", "off"] = "off"
+
+
 class GatewayConfig(Strict):
     providers: dict[str, ProviderConfig]
     models: dict[str, Tier]
@@ -86,6 +94,7 @@ class GatewayConfig(Strict):
     default_max_tokens: int = Field(default=4096, gt=0)
     resilience: Resilience = Resilience()
     auto: AutoRouting | None = None
+    guardrails: Guardrails = Guardrails()
 
     @model_validator(mode="after")
     def backends_exist(self):
