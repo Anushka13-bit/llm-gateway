@@ -2,6 +2,17 @@
 
 What each version added and what was measured. Newest first.
 
+## v0.3 Tracing and cost
+
+- Every request has a trace: one span per stage, with timing and the decision taken.
+- Exact cost from configured prices, using `Decimal`. If a stream is cut before usage is reported, the cost is estimated and marked.
+- Headers: `X-Trace-Id`, `X-Gateway-Model`, and `X-Gateway-Cost-USD` on non-streaming replies.
+- Admin endpoints for requests and traces.
+- Grafana at http://localhost:3000: spend, latency percentiles, errors, overhead. A test runs every panel's SQL.
+
+Known limit: if a client leaves while Claude is still thinking, the hidden thinking tokens are not in the estimate.
+**Not checked:** logged tokens against a hosted provider's own usage report.
+
 ## v0.2 Providers and auth
 
 - API keys per tenant, stored only as hashes. Keys can be limited to certain models.

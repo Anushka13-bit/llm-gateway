@@ -79,9 +79,9 @@ Each bullet under "Issues" below is one GitHub issue, in the order listed. Close
 5. `feat(dashboard)`: Grafana with spend, latency percentiles and errors (DSH-1, DSH-2)
 
 **Done when**
-- [ ] Computed cost matches a hand calculation and the response header
+- [x] Computed cost matches a hand calculation and the response header
 - [ ] Logged tokens match each provider's own usage report
-- [ ] Dashboard loads from a fresh `docker compose up`
+- [x] Dashboard loads from a fresh `docker compose up`
 
 ## v0.4 Limits and budgets
 

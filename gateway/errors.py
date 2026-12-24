@@ -1,6 +1,7 @@
 """Every error leaves the gateway in the shape the OpenAI SDK parses: {"error": {message, type, code}}."""
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
@@ -24,6 +25,12 @@ def install_error_handlers(app: FastAPI) -> None:
     async def http_error(_: Request, exc: HTTPException):
         body = GatewayError(exc.status_code, str(exc.detail), "http_error").body()
         return JSONResponse(body, status_code=exc.status_code, headers=exc.headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(_: Request, exc: RequestValidationError):
+        first = exc.errors()[0]
+        message = f"Invalid request at {'.'.join(str(p) for p in first['loc'])}: {first['msg']}"
+        return JSONResponse(GatewayError(400, message, "invalid_request").body(), status_code=400)
 
     @app.exception_handler(Exception)
     async def unexpected(_: Request, exc: Exception):
