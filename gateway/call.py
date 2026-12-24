@@ -5,6 +5,7 @@ from decimal import Decimal
 from gateway.auth import Auth
 from gateway.config import Backend
 from gateway.cost import cost_usd
+from gateway.limits import Reservation
 from gateway.tracing import Trace
 
 COLUMNS = (
@@ -39,6 +40,8 @@ class Call:
         }
         self.headers = {"X-Trace-Id": str(self.trace_id)}
         self.finished = False
+        self.hold: Reservation | None = None
+        self.tokens_held = 0
 
     @property
     def completion_id(self) -> str:
@@ -69,7 +72,15 @@ class Call:
             "http_status": http_status,
             "error": error,
         }
-        self.state.background.spawn(self.save(self.trace.rows(self.trace_id)))
+        spawn = self.state.background.spawn
+        spawn(self.save(self.trace.rows(self.trace_id)))
+        # Every exit path comes through here, so a reservation is always settled to what was really
+        # spent. That is zero if no provider answered.
+        if self.hold:
+            spawn(self.state.limiter.settle(self.auth, self.hold, self.cost))
+        if self.tokens_held:
+            used = self.tokens_in + self.tokens_out
+            spawn(self.state.limiter.correct_tokens(self.auth, used - self.tokens_held))
 
     async def save(self, spans: list[tuple]) -> None:
         async with self.state.db.acquire() as conn, conn.transaction():

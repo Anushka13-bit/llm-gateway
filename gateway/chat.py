@@ -5,7 +5,7 @@ from gateway import sse
 from gateway.auth import Auth, authenticate
 from gateway.call import Call
 from gateway.config import Backend
-from gateway.cost import estimate_prompt, estimate_tokens
+from gateway.cost import cost_usd, estimate_prompt, estimate_tokens
 from gateway.errors import GatewayError
 from gateway.providers.base import ProviderError
 from gateway.schemas import ChatRequest, StreamEvent, parse_chat_request
@@ -42,6 +42,8 @@ async def chat(request: Request, auth: Auth = Depends(authenticate)):
 
 async def handle(call: Call, raw: bytes):
     state = call.state
+    with call.trace.span("rate_limit"):
+        await state.limiter.check_requests(call.auth)
     req = parse_chat_request(raw)
     call.row |= {"model_requested": req.model, "stream": req.stream}
     backends = state.tiers.get(req.model)
@@ -57,6 +59,7 @@ async def handle(call: Call, raw: bytes):
         call.row |= {"model_used": backend.model, "backend": backend.provider}
         call.headers["X-Gateway-Model"] = backend.model
     provider = state.providers[backend.provider]
+    await hold_budget(call, req, [backend])
 
     if not req.stream:
         try:
@@ -78,6 +81,16 @@ async def handle(call: Call, raw: bytes):
         raise as_gateway_error(exc) from exc
     # The generator may never start if the client is already gone, so closing is the response's job.
     return sse.SSEResponse(stream_body(call, req, stream), call.headers, on_close=stream.on_close)
+
+
+async def hold_budget(call: Call, req: ChatRequest, backends: list[Backend]) -> None:
+    """Reserve the most this request could cost, at the most expensive backend that might answer."""
+    prompt = estimate_prompt(req.messages)
+    worst = max(cost_usd(b.price, prompt, req.max_tokens) for b in backends)
+    with call.trace.span("budget", reserved_usd=worst):
+        await call.state.limiter.check_tokens(call.auth, prompt)
+        call.tokens_held = prompt
+        call.hold = await call.state.limiter.reserve(call.auth, worst)
 
 
 class UpstreamStream:

@@ -8,13 +8,7 @@ from dashboard import build as dashboard
 from gateway.config import Price
 from gateway.cost import cost_usd
 from gateway.tracing import Trace
-from tests.conftest import ADMIN_TOKEN, eventually, request_row, sql
-
-
-@pytest.fixture
-def admin(gateway):
-    with httpx.Client(base_url=gateway, headers={"X-Admin-Token": ADMIN_TOKEN}) as c:
-        yield c
+from tests.conftest import eventually, request_row, sql
 
 
 def get_trace(admin, response) -> dict:
@@ -79,7 +73,7 @@ def test_cancelled_stream_cost_is_estimated(client, mock):
 @pytest.mark.parametrize("stream", [False, True])
 def test_trace_shows_each_stage(client, admin, stream):
     trace = get_trace(admin, client.chat(stream=stream))
-    assert [s["name"] for s in trace["spans"]] == ["auth", "route", "provider_call"]
+    assert [s["name"] for s in trace["spans"]] == ["auth", "rate_limit", "route", "budget", "provider_call"]
     assert all(s["duration_ms"] > 0 for s in trace["spans"])
     assert trace["request"]["status"] == "ok"
 

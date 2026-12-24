@@ -2,6 +2,7 @@ import hashlib
 import secrets
 import time
 from dataclasses import dataclass
+from decimal import Decimal
 
 import asyncpg
 from fastapi import Request
@@ -25,13 +26,16 @@ class Auth:
     rpm_limit: int
     tpm_limit: int
     allowed_models: list[str] | None
+    daily_budget_usd: Decimal
+    monthly_budget_usd: Decimal
 
     def may_use(self, alias: str) -> bool:
         return self.allowed_models is None or alias in self.allowed_models
 
 
 LOOKUP = """
-SELECT k.id AS key_id, k.tenant_id, t.name AS tenant, k.rpm_limit, k.tpm_limit, k.allowed_models
+SELECT k.id AS key_id, k.tenant_id, t.name AS tenant, k.rpm_limit, k.tpm_limit, k.allowed_models,
+  t.daily_budget_usd, t.monthly_budget_usd
 FROM api_keys k JOIN tenants t ON t.id = k.tenant_id
 WHERE k.key_hash = $1 AND k.revoked_at IS NULL
 """
