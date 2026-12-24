@@ -91,7 +91,9 @@ async def handle(call: Call, raw: bytes, headers):
             return await serve_cached(call, req, hit)
     step = await hold_budget(call, req, alias, backends, strong)
     if step:
-        call.tier, backends, strong = step.alias, step.backends, []
+        # The ordinary backends stay as a fallback: asking again must never make things worse.
+        backends = step.backends + [b for b in backends if b not in step.backends]
+        call.tier, strong = step.alias, []
 
     async def open_stream(backend: Backend, attempt: int) -> UpstreamStream:
         # Headers are sent with the first chunk, so falling back is only possible until then.
@@ -120,6 +122,10 @@ async def handle(call: Call, raw: bytes, headers):
         backend, reply = await escalate(call, req, strong, backend, reply, deadline)
     if backend in strong:
         call.tier = state.config.auto.cascade.strong
+    if step and backend not in step.backends:
+        call.tier = alias
+        if step.level == 1:
+            call.intervene(0, "the stronger tier failed")
     call.headers["X-Gateway-Model"] = backend.model
 
     if req.stream:
@@ -288,7 +294,7 @@ async def hold_budget(
         call.tokens_held = prompt
         if call.recovery and call.recovery.reask:
             call.recovery.base = backends[0]
-            if step := await hold_for_step(call, req, alias, plain, attrs):
+            if step := await hold_for_step(call, req, alias, backends, plain, attrs):
                 return step
         call.hold = await limiter.reserve(call.auth, plain)
     return None
@@ -298,7 +304,9 @@ def worst_cost(stage: list[Backend], tokens_in: int, tokens_out: int) -> Decimal
     return max((cost_usd(b.price, tokens_in, tokens_out) for b in stage), default=Decimal(0))
 
 
-async def hold_for_step(call: Call, req: ChatRequest, alias: str, plain: Decimal, attrs: dict) -> Step | None:
+async def hold_for_step(
+    call: Call, req: ChatRequest, alias: str, backends: list[Backend], plain: Decimal, attrs: dict
+) -> Step | None:
     """Pick the recovery step and reserve for it. None means: answer in the ordinary way."""
     recovery, check = call.state.recovery, call.recovery
 
@@ -308,7 +316,7 @@ async def hold_for_step(call: Call, req: ChatRequest, alias: str, plain: Decimal
     step = check.plan(recovery.cfg, req, alias, call.state.tiers, may_use)
     if not step:
         return None
-    total = worst_cost(step.backends, step.prompt_tokens, req.max_tokens)
+    total = worst_cost(step.backends + backends, step.prompt_tokens, req.max_tokens)
     total += worst_cost(step.rewriters, step.prompt_tokens, REWRITE_TOKENS)
     if not await recovery.claim(check, total - plain):
         attrs["recovery"] = "conversation cap reached"

@@ -314,17 +314,31 @@ def test_small_budget_gets_an_ordinary_answer(start, mock):
     eventually(lambda: store.hget(conversations(client)[0], "interventions") == "0")
 
 
-def test_failed_escalation_releases_everything(start, mock):
+@pytest.mark.parametrize("stream", [False, True])
+def test_dead_stronger_tier_falls_back_to_the_ordinary_one(start, mock, stream):
+    client = start()
+    ask(client)
+    mock.put("/control/mock-large", json={"error_rate": 1})
+    response = ask(client, NO, stream=stream)
+    assert response.headers["x-gateway-model"] == "mock-small" and did(response) == "cache_skip"
+    saved = eventually(lambda: interventions(client))[0]
+    assert (saved["level"], saved["extra_cost_usd"]) == (0, 0)
+    settled(client, sum(r["cost_usd"] for r in rows(client, 2)))
+
+
+def test_failed_request_releases_everything(start, mock):
     client = start()
     first = ask(client)
-    mock.put("/control/mock-large", json={"error_rate": 1})
+    for model in ("mock-small", "mock-large"):
+        mock.put(f"/control/{model}", json={"error_rate": 1})
     assert client.chat(WRONG, headers=SESSION).status_code == 502
     settled(client, request_row(first)["cost_usd"])
     state = lambda: store.hmget(conversations(client)[0], "interventions", "extra_nano")  # noqa: E731
     eventually(lambda: state() == ["0", "0"])
     assert interventions(client) == []
     # The failed request was never answered, so the retry is still the second attempt.
-    mock.put("/control/mock-large", json={})
+    client.base_url = start().base_url  # a gateway whose breakers have not opened
+    mock.delete("/control")
     row = request_row(ask(client, WRONG))
     query = "SELECT attempt_count FROM conversations WHERE id = $1::text::uuid"
     eventually(lambda: sql(query, row["session_id"])[0]["attempt_count"] == 2)
