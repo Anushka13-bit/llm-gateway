@@ -159,9 +159,9 @@ Each bullet under "Issues" below is one GitHub issue, in the order listed. Close
 7. `feat(dashboard)`: request explorer (DSH-4)
 
 **Done when**
-- [ ] One command produces the table for always-large, always-small and cache-only
+- [x] One command produces the table for always-large, always-small and cache-only
 - [ ] Judge agreement and cache false-hit rate are reported
-- [ ] A run stops at its spend cap
+- [x] A run stops at its spend cap
 
 ## v0.9 Cascade and recovery
 
@@ -177,8 +177,8 @@ Each bullet under "Issues" below is one GitHub issue, in the order listed. Close
 
 **Done when**
 - [ ] Full four-configuration table exists; G2 is met or the miss is explained
-- [ ] Detection precision, recall and false-intervention rate are reported
-- [ ] A re-ask never returns the cached answer it is complaining about
+- [x] Detection precision, recall and false-intervention rate are reported
+- [x] A re-ask never returns the cached answer it is complaining about
 - [ ] G6 is measured, including the extra cost of interventions
 
 ## v1.0 Hardening and launch

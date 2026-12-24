@@ -2,6 +2,57 @@
 
 What each version added and what was measured. Newest first.
 
+## Gemini provider
+
+- Gemini is the second hosted provider, behind Claude in every tier. Set `GEMINI_API_KEY` to switch it on. With only that key, it serves all tiers on its own.
+- Hidden thinking tokens are billed even if the provider counts them only in its total.
+- A bad key that is reported as error 400, as Gemini does, now falls back to the next provider.
+
+Current Gemini models ignore `temperature`. **Not checked:** a live call, because no key is configured.
+
+## v0.9 Cascade and recovery
+
+- **Re-prompt recovery:** when a user asks the same thing again, the gateway stops repeating the answer that failed. It evicts the cached answer, then tries a stronger model, then a rewritten prompt, then (if enabled) one clarifying question.
+- Needs `X-Session-Id`, `X-User-Id` or `user` from the client. Redis keeps hashes and embeddings for 10 minutes, never the text.
+- Each conversation has a cap on interventions and on extra cost.
+- `POST /v1/feedback` rates an answer. `GET /admin/frustration` and three dashboard panels show how often users ask again and whether the help worked.
+- **Cascade:** `auto` can answer with the cheap tier and pay for the strong one only if the answer is empty, invalid or unsure. Off by default, because its effect on quality is not measured.
+
+Detection, from `python -m evals.recovery.tune` with nomic-embed-text at 0.73, on pairs drafted by the author of the rules and not yet reviewed:
+
+| Pairs | Precision | Re-asks found | False interventions |
+|---|---|---|---|
+| 120, used in the design | 94.1% | 96.0% | 4.3% |
+| 80, not used in the design | 95.8% | 67.6% | 2.2% |
+
+Without embeddings, only exact repeats and complaints are noticed, and the second row drops to 17.6% found. A reworded question asked more than a minute later only skips the cache. It does not move to a stronger model.
+
+**Not shown:** that recovery helps users. The benchmark (`python -m evals.recovery.simulate`) has only run against scripted mock models.
+
+Known limits: rewriting works only if the client sends the earlier messages. While Redis is down, a user who asks again can get the same cached answer.
+
+## v0.8 Eval harness
+
+- **One command compares setups:** `python -m evals.compare --run first --cap 2.00 --judge judge` sends 292 labelled prompts through always-large, always-small (with and without the local model) and cache-only. It prints cost, speed, checks passed, judge score and wrong cache hits.
+- **Spend cap:** it covers all setups and the judge. Requests in flight are counted. The same command resumes a stopped run.
+- **Scoring:** 212 prompts have a checkable answer. The other 80 are scored by a judge from another maker (Gemini). Side-by-side judging asks in both orders, and a judge that changes its mind counts as a tie.
+- **Judge check:** `python -m evals.agreement` compares the judge with 50 answers labelled by a person.
+- **Request explorer:** `/admin/explorer` lists requests and shows each trace. It asks for the admin token.
+
+**Not measured yet:** quality, savings, judge agreement and the real rate of wrong cache hits. They need provider keys and the 50 human labels. So far the pipeline has only run against mock models.
+
+Results are files in `evals/results/`, not database tables. Replaying stored prompts is not built, but `--workload` takes any file in the same format.
+
+## Fixes after v0.7
+
+- **Wrong cache hits:** symbols and repeated numbers must now match, so `5+3` and `5-3`, or C++ and C#, no longer share an answer. "Isn’t" with a curly apostrophe counts as "not".
+- **Opt-out:** `cache_answers: false` in `PUT /admin/storage/{tenant_id}` stops caching for a tenant and deletes its saved answers.
+- **Duplicates:** the same question asked many times at once is stored once.
+- Questions such as "What day is it?" are never cached.
+- **Slow lookups:** after a few calls Postgres parsed the embedding again for every entry. With 5,000 entries and realistic vectors the query took 610 ms, over the 500 ms limit, so the cache would have stopped working. It now takes 9 ms (medians, on a busy laptop).
+
+The accuracy table below still holds: the stricter check gives the same result on all 300 labelled pairs.
+
 ## v0.7 Semantic cache
 
 - A question asked again in other words is answered from an earlier answer, at no cost. `X-Gateway-Cache` says `hit`, `miss` or `skip`.

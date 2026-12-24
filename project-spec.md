@@ -117,9 +117,9 @@ P0 = must have for the demo, P1 = should have, P2 = stretch. IDs are used in Git
 ### Semantic cache
 | ID | Pri | Requirement | Version |
 |---|---|---|---|
-| CCH-1 | P0 | Local embedding, cosine lookup, serve above a threshold if numbers, opposites and word order agree | v0.7 |
+| CCH-1 | P0 | Local embedding, cosine lookup, serve above a threshold if numbers, symbols, opposites and word order agree | v0.7 |
 | CCH-2 | P0 | Scope by tenant, model alias, system prompt and output-shaping options | v0.7 |
-| CCH-3 | P0 | Threshold and TTL in config; per-request opt-out | v0.7 |
+| CCH-3 | P0 | Threshold and TTL in config; opt-out per request and per tenant | v0.7 |
 | CCH-4 | P1 | Skip for tools, high temperature and time-sensitive prompts | v0.7 |
 | CCH-5 | P1 | Report the false-hit rate | v0.7, v0.8 |
 
@@ -189,7 +189,7 @@ P0 = must have for the demo, P1 = should have, P2 = stretch. IDs are used in Git
 | Counters, sessions | Redis 7 with Lua | Atomic updates |
 | Storage | Postgres 16 + pgvector, asyncpg | One database for logs and vectors |
 | Embeddings | nomic-embed-text through Ollama, 768 dimensions | Free and local, with no machine-learning packages in the gateway. Any `/embeddings` endpoint works |
-| Dashboard | Grafana; small Streamlit trace explorer | Fast to build |
+| Dashboard | Grafana; one plain HTML page as trace explorer | No extra service |
 | Evals | Python CLI, JSONL datasets | Reproducible |
 | Load test | Locust | Python, like the rest |
 | Packaging | Docker Compose, GitHub Actions | One command to run |
@@ -224,7 +224,7 @@ Response headers: `X-Trace-Id`, `X-Gateway-Cache`, `X-Gateway-Model`, `X-Gateway
 
 | Table | Key columns |
 |---|---|
-| tenants | name, daily_budget_usd, monthly_budget_usd, prompt_storage, retention_days |
+| tenants | name, daily_budget_usd, monthly_budget_usd, prompt_storage, retention_days, cache_answers |
 | api_keys | tenant_id, key_hash, key_prefix, rpm_limit, tpm_limit, allowed_models, revoked_at |
 | requests | trace_id, tenant_id, key_id, model_requested, model_used, backend, tokens_in, tokens_out, usage_estimated, cost_usd, latency_ms, upstream_ms, status, http_status, cache_status, session_id, intervention, error |
 | request_payloads | trace_id, messages, response, expires_at (written only if the tenant allows it) |
@@ -233,7 +233,6 @@ Response headers: `X-Trace-Id`, `X-Gateway-Cache`, `X-Gateway-Model`, `X-Gateway
 | conversations | tenant_id, user_ref, started_at, last_seen_at, attempt_count, frustration_score, status |
 | turn_signals | request_id, conversation_id, signal_type, value |
 | interventions | request_id, level, type, reason, extra_cost_usd, outcome |
-| eval_runs / eval_results | config, dataset / example_id, output, cost_usd, latency_ms, quality_score, judge_notes |
 
 Money is `NUMERIC` in Postgres, `Decimal` in Python and integer nano-dollars in Redis.
 
@@ -339,7 +338,7 @@ Prices and Claude behaviour were checked against the Claude docs on 2026-12-24.
 
 | Decision | Default if not changed | Needed by |
 |---|---|---|
-| Second hosted provider | Any OpenAI-compatible one, reusing that adapter. It must not be Claude, since it also supplies the judge | v0.2 |
+| Second hosted provider | **Gemini**, chosen 2026-12-24, through its OpenAI-compatible endpoint. It can judge Claude answers, and Claude can judge its answers | v0.2 |
 | Tier models | `fast`: Ollama, then Haiku 5.5; `balanced`: Sonnet 5.6; `best`: Opus 5.6 | v0.2 |
 | Tool calling | Rejected with a 400 in v1 | v0.2 |
 | Hosting for the demo | Local Docker Compose and a video | v1.0 |

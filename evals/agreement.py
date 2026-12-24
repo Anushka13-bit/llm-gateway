@@ -114,7 +114,7 @@ async def main(argv: list[str] | None = None) -> str:
     if args.cap is None:
         raise EvalError("--cap is needed")
     answers = digest([{k: v for k, v in r.items() if k != "label"} for r in rows])
-    settings = {"answers": answers, "judge": args.judge, "max_tokens": 1024}
+    settings = {"answers": answers, "judge": args.judge, "max_tokens": 4096}  # includes hidden thinking
     run = Run(args.results / f"agreement-{args.judge}-{answers}", args.cap, settings)
     async with Gateway(args.url, Settings().admin_token) as gateway:
         return await measure(gateway, run, rows, args.judge)

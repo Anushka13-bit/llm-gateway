@@ -9,6 +9,7 @@ import hashlib
 import json
 import logging
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from gateway.auth import DB_ERRORS
@@ -23,7 +24,8 @@ MAX_CHARS = 2000  # Longer prompts differ in details that one vector cannot show
 MAX_TEMPERATURE = 0.3  # Above this the client is asking for variety.
 TIME_SENSITIVE = re.compile(
     r"\b(today|tonight|tomorrow|yesterday|now|currently|current|latest|recent|recently|news|weather|"
-    r"this (morning|week|month|year)|(stock|share) price|what time is it)\b",
+    r"this (morning|week|month|year)|(stock|share) price|what (time|day|date|month|year) is it|"
+    r"what('?s| is) the (time|day|date|month|year))\b",
     re.IGNORECASE,
 )
 # One word from each pair of opposites is enough to tell "enable" from "disable", and leaves "enable"
@@ -34,9 +36,11 @@ MARKERS = set(
     "late down below decode decrypt decompress pull disconnect unsubscribe unsafe illegal".split()
 )
 
+# The inner SELECT makes Postgres parse the vector once. Without it, a reused plan parses it for every
+# row: 610 ms instead of 9 ms with 5,000 entries.
 LOOKUP = """
 SELECT id, fingerprint, response, model, tokens_in, tokens_out,
-  embedding <=> $3::text::vector AS distance
+  embedding <=> (SELECT $3::text::vector) AS distance
 FROM cache_entries
 WHERE tenant_id = $1 AND scope = $2 AND evicted_reason IS NULL AND expires_at > now()
 ORDER BY distance LIMIT 5
@@ -44,14 +48,31 @@ ORDER BY distance LIMIT 5
 INSERT = """
 INSERT INTO cache_entries
   (tenant_id, scope, fingerprint, embedding, response, model, tokens_in, tokens_out, expires_at)
-VALUES ($1, $2, $3, $4::text::vector, $5, $6, $7, $8, now() + make_interval(hours => $9))
+SELECT id, $2::text, $3::text[], $4::text::vector, $5::text, $6::text, $7::int, $8::int,
+  now() + make_interval(hours => $9::int)
+FROM tenants WHERE id = $1 AND cache_answers  -- it may have been turned off since the request began
+ON CONFLICT (tenant_id, scope, (fingerprint[3])) WHERE evicted_reason IS NULL DO UPDATE SET
+  fingerprint = EXCLUDED.fingerprint, embedding = EXCLUDED.embedding, response = EXCLUDED.response,
+  model = EXCLUDED.model, tokens_in = EXCLUDED.tokens_in, tokens_out = EXCLUDED.tokens_out,
+  created_at = now(), expires_at = EXCLUDED.expires_at
 """
 
 
+# Symbols that change the meaning: "5+3" and "5-3", "C++" and "C#". Not the hyphen inside "well-known".
+SYMBOL = r"[+*/\\<>=#%^&|~$€£¥₹×÷−≤≥≠]|(?<![a-z])-|-(?![a-z])|!(?==)"
+
+
+def plain(text: str) -> str:
+    """Lower case, with typographic variants made equal: curly apostrophes, x² and x2."""
+    return unicodedata.normalize("NFKC", text).lower().replace("’", "'")
+
+
 def fingerprint(text: str) -> list[str]:
-    """Facts that must match exactly, then hashes of the words sorted and in order."""
-    words = re.findall(r"[^\W_]+", text.lower().replace("n't", " not"))
-    facts = sorted({w for w in words if w in MARKERS} | {n for w in words for n in re.findall(r"\d+", w)})
+    """Facts that must match exactly, then hashes of the words and symbols, sorted and in order."""
+    words = re.findall(rf"[^\W_]+|{SYMBOL}", plain(text).replace("n't", " not"))
+    # Repeats count for numbers and symbols, so "2+2" is not "2+2+2".
+    exact = [n for w in words for n in re.findall(rf"\d+|{SYMBOL}", w)]
+    facts = sorted({w for w in words if w in MARKERS}) + sorted(exact)
     hashes = [hashlib.sha256(" ".join(w).encode()).hexdigest()[:16] for w in (sorted(words), words)]
     return [" ".join(facts), *hashes]
 
@@ -70,7 +91,7 @@ def skip_reason(req: ChatRequest) -> str | None:
     text = conversation[0].content
     if len(text) > MAX_CHARS:
         return "too_long"
-    return "time_sensitive" if TIME_SENSITIVE.search(text) else None
+    return "time_sensitive" if TIME_SENSITIVE.search(plain(text)) else None
 
 
 @dataclass
@@ -107,30 +128,34 @@ class SemanticCache:
         ]
         return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
 
-    async def lookup(
-        self, tenant_id: int, scope: str, text: str, attrs: dict
-    ) -> tuple[Hit | None, Slot | None]:
-        """Never raises. When anything goes wrong the request carries on as a miss."""
+    async def embed(self, text: str, attrs: dict) -> list[float] | None:
+        """Never raises. Without a vector the request carries on as a miss."""
         if not self.breaker.allow():
             attrs["error"] = "embeddings_paused"
-            return None, None
+            return None
         try:
             async with asyncio.timeout(self.cfg.timeout_s):
-                vector = json.dumps(await self.provider.embed(text, self.cfg.model))
+                vector = await self.provider.embed(text, self.cfg.model)
         except (ProviderError, TimeoutError) as exc:
             self.breaker.failure()
             attrs["error"] = type(exc).__name__
             log.warning("cache skipped, no embedding: %s", type(exc).__name__)
-            return None, None
+            return None
         except BaseException:
             self.breaker.release()
             raise
         self.breaker.success()
-        slot = Slot(scope, fingerprint(text), vector)
+        return vector
+
+    async def lookup(
+        self, tenant_id: int, scope: str, text: str, vector: list[float], attrs: dict
+    ) -> tuple[Hit | None, Slot | None]:
+        """Never raises. When anything goes wrong the request carries on as a miss."""
+        slot = Slot(scope, fingerprint(text), json.dumps(vector))
         try:
             # shortcut: compares with every entry in the scope. Add an HNSW index per vector size
             # when one scope holds more than about 10,000 entries.
-            rows = await self.db.fetch(LOOKUP, tenant_id, scope, vector, timeout=self.cfg.timeout_s)
+            rows = await self.db.fetch(LOOKUP, tenant_id, scope, slot.vector, timeout=self.cfg.timeout_s)
         except (*DB_ERRORS, TimeoutError) as exc:
             attrs["error"] = type(exc).__name__
             log.warning("cache skipped, lookup failed: %s", type(exc).__name__)
@@ -147,9 +172,21 @@ class SemanticCache:
     async def count_hit(self, entry_id: int) -> None:
         await self.db.execute("UPDATE cache_entries SET hit_count = hit_count + 1 WHERE id = $1", entry_id)
 
-    async def store(self, tenant_id: int, slot: Slot, model: str, answer: ChatResult) -> None:
-        await self.db.execute(
-            INSERT,
+    async def evict(self, tenant_id: int, entry_id: int, reason: str) -> bool:
+        """Stop serving an entry. True if it was still being served."""
+        done = await self.db.execute(
+            "UPDATE cache_entries SET evicted_reason = $3 "
+            "WHERE id = $1 AND tenant_id = $2 AND evicted_reason IS NULL",
+            entry_id,
+            tenant_id,
+            reason,
+            timeout=self.cfg.timeout_s,
+        )
+        return done == "UPDATE 1"
+
+    async def store(self, tenant_id: int, slot: Slot, model: str, answer: ChatResult) -> int:
+        return await self.db.fetchval(
+            f"{INSERT} RETURNING id",
             tenant_id,
             slot.scope,
             slot.fingerprint,

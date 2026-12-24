@@ -135,17 +135,50 @@ class Storage(BaseModel):
 
     prompt_storage: Literal["none", "redacted", "full"]
     retention_days: int = Field(30, gt=0, le=3650)
+    # Left as it is when missing, so changing the other settings cannot turn caching back on.
+    cache_answers: bool | None = None
 
 
 @router.put("/storage/{tenant_id}")
 async def set_storage(tenant_id: int, body: Storage, request: Request):
-    row = await request.app.state.db.fetchrow(
-        "UPDATE tenants SET prompt_storage = $2, retention_days = $3 WHERE id = $1 "
-        "RETURNING id AS tenant_id, name, prompt_storage, retention_days",
-        tenant_id,
-        body.prompt_storage,
-        body.retention_days,
-    )
+    async with request.app.state.db.acquire() as conn, conn.transaction():
+        row = await conn.fetchrow(
+            "UPDATE tenants SET prompt_storage = $2, retention_days = $3, "
+            "cache_answers = COALESCE($4, cache_answers) WHERE id = $1 "
+            "RETURNING id AS tenant_id, name, prompt_storage, retention_days, cache_answers",
+            tenant_id,
+            body.prompt_storage,
+            body.retention_days,
+            body.cache_answers,
+        )
+        if body.cache_answers is False:
+            await conn.execute("DELETE FROM cache_entries WHERE tenant_id = $1", tenant_id)
     if row is None:
         raise GatewayError(404, "No such tenant", "tenant_not_found")
     return dict(row)
+
+
+@router.get("/frustration")
+async def frustration(request: Request, hours: int = Query(24, ge=1, le=8760), tenant_id: int | None = None):
+    """How often users had to ask again, what was done about it, and whether it helped."""
+
+    async def rows(query: str) -> list[dict]:
+        since = "created_at > now() - make_interval(hours => $1) AND ($2::int IS NULL OR tenant_id = $2)"
+        return [dict(r) for r in await request.app.state.db.fetch(query.format(since), hours, tenant_id)]
+
+    return {
+        "tenants": await rows(
+            "SELECT tenant_id, count(*) AS turns, count(DISTINCT session_id) AS conversations, "
+            "count(*) FILTER (WHERE reask) AS reasks, avg(reask::int)::float AS reask_rate "
+            "FROM (SELECT *, EXISTS (SELECT 1 FROM turn_signals s WHERE s.trace_id = r.trace_id) AS reask "
+            "FROM requests r WHERE session_id IS NOT NULL AND {}) t GROUP BY 1 ORDER BY reasks DESC"
+        ),
+        "interventions": await rows(
+            "SELECT tenant_id, level, type, outcome, count(*) AS count, "
+            "sum(extra_cost_usd) AS extra_cost_usd "
+            "FROM interventions WHERE {} GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 4"
+        ),
+        "feedback": await rows(
+            "SELECT tenant_id, rating, count(*) AS count FROM feedback WHERE {} GROUP BY 1, 2 ORDER BY 1, 2"
+        ),
+    }

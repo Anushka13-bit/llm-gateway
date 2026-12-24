@@ -41,6 +41,7 @@ def evals(make_gateway, mock, mock_url, tmp_path, monkeypatch):
         "fast-hosted": {"backends": [backend("mock-small")]},
         "judge": {"backends": [backend("mock-judge")]},
         "cousin": {"backends": [backend("mock-other")]},
+        "with-backup": {"backends": [backend("mock-small"), backend("mock-judge")]},
     }
     cache = {"provider": "mock", "model": "mock-embed", "threshold": 0.8, "timeout_s": 5}
     url = make_gateway(models=models, cache=cache)
@@ -241,6 +242,14 @@ def test_same_family_judge_is_refused_before_spending(evals, mock):
     with pytest.raises(EvalError, match="same model family"):
         evals("--run", "r", "--judge", "cousin")
     assert seen(mock) == []
+
+
+def test_answers_from_a_backup_related_to_the_judge_are_not_scored(evals, mock, monkeypatch):
+    # This tier answers with mock-small, and with the judge's own model when that fails.
+    monkeypatch.setattr(compare, "CONFIGS", [compare.Config("small", "with-backup")])
+    mock.put("/control/mock-small", json={"error_rate": 1, "error_status": 401})
+    table = evals("--run", "r", "--judge", "judge")
+    assert cells(table, "small")[1] == "5/5" and "judge scored 0 of 2" in table
 
 
 def test_failed_cache_lookups_are_reported(evals, mock):

@@ -53,6 +53,13 @@ def answered(run: Run, config: str, items: list[dict]) -> list[tuple[dict, dict]
     return [(i, records[i["id"]]) for i in items if "rubric" in i and records.get(i["id"], {}).get("ok")]
 
 
+def related(judge_models: list[str], model: str) -> bool:
+    try:
+        return bool(shared_family(judge_models, [model]))
+    except ValueError as exc:
+        raise EvalError(str(exc)) from exc
+
+
 def refuse_same_family(judge_models: list[str], candidates: list[str]) -> None:
     try:
         shared = shared_family(judge_models, candidates)
@@ -80,8 +87,10 @@ async def compare(
     if judge:
         if not models.get(judge):
             raise EvalError(f"no provider for the judge '{judge}'")
-        # Before anything is spent. Checked again below against the models that really answered.
-        refuse_same_family(models[judge], [m for c in configs for m in models[c.model]])
+        # Before anything is spent. A backup may be related: its answers are left out below.
+        refuse_same_family(models[judge], [models[c.model][0] for c in configs])
+        for model in {m for c in configs for m in models[c.model]}:
+            related(models[judge], model)  # stops here if a name is unknown
 
     async def send(batch: str, waves: list[list[Job]]) -> bool:
         return await run_batch(gateway, run, batch, waves, max_tokens, concurrency) is None
@@ -93,8 +102,10 @@ async def compare(
             return
     if not judge:
         return
-    to_judge = {c.name: answered(run, c.name, items) for c in configs}
-    refuse_same_family(models[judge], [r["model"] for rows in to_judge.values() for _, r in rows])
+    to_judge = {
+        c.name: [(i, r) for i, r in answered(run, c.name, items) if not related(models[judge], r["model"])]
+        for c in configs
+    }
     for name, rows in to_judge.items():
         jobs = [Job(i["id"], judge, rubric_prompt(i["prompt"], i["rubric"], r["text"])) for i, r in rows]
         if not await send(f"judge.{judge}.{name}", [jobs]):
@@ -185,7 +196,8 @@ def report(
         if judge and len(s["scores"]) != s["to_judge"]:
             notes.append(
                 f"{name}: judge scored {len(s['scores'])} of {s['to_judge']}, "
-                f"{s['judge_malformed']} malformed replies, {s['judge_errors']} errors."
+                f"{s['judge_malformed']} malformed replies, {s['judge_errors']} errors. "
+                "Answers from a model related to the judge are not scored."
             )
         if s["lookup_errors"]:
             notes.append(f"{name}: {s['lookup_errors']} cache lookups FAILED, so the hit rate is too low.")
@@ -227,7 +239,7 @@ async def main(argv: list[str] | None = None) -> str:
     parser.add_argument("--url", default="http://localhost:8000")
     parser.add_argument("--workload", type=Path, default=WORKLOAD)
     parser.add_argument("--results", type=Path, default=RESULTS)
-    parser.add_argument("--max-tokens", type=int, default=1024)
+    parser.add_argument("--max-tokens", type=int, default=4096)  # includes hidden thinking
     parser.add_argument("--concurrency", type=int, default=4)
     args = parser.parse_args(argv)
     if not args.cap.is_finite() or args.cap < 0:
