@@ -24,5 +24,5 @@ async def migrate(database_url: str) -> list[str]:
 
 
 if __name__ == "__main__":
-    url = os.getenv("DATABASE_URL", "postgresql://gateway:gateway@localhost:5433/gateway")
+    url = os.getenv("DATABASE_URL", "postgresql://gateway:gateway@localhost:5544/gateway")
     print("applied:", ", ".join(asyncio.run(migrate(url))) or "nothing")

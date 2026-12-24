@@ -32,7 +32,7 @@ Acceptance: checks that can be run
 Labels: type, priority, area      Milestone: v0.4
 ```
 
-Each bullet under "Issues" below becomes one issue and one PR, in the order listed.
+Each bullet under "Issues" below is one GitHub issue, in the order listed. Closely coupled issues share a PR.
 
 ---
 
@@ -47,10 +47,10 @@ Each bullet under "Issues" below becomes one issue and one PR, in the order list
 6. `feat(api)`: `/health` and chat completions proxy, normal and streaming (API-1, API-2)
 
 **Done when**
-- [ ] The OpenAI SDK works against the gateway in both modes
-- [ ] Disconnecting mid-stream stops the mock provider
-- [ ] If the upstream fails before the first chunk, the client gets an error status, not a 200
-- [ ] CI is green, and CLAUDE.md has working commands
+- [x] The OpenAI SDK works against the gateway in both modes
+- [x] Disconnecting mid-stream stops the mock provider
+- [x] If the upstream fails before the first chunk, the client gets an error status, not a 200
+- [x] CI is green, and CLAUDE.md has working commands
 
 ## v0.2 Providers and auth
 
