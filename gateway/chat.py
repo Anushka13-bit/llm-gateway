@@ -5,8 +5,10 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict
+from starlette.exceptions import HTTPException
+from starlette.requests import ClientDisconnect
 
 from gateway import guardrails, sse
 from gateway.auth import DB_ERRORS, Auth, authenticate
@@ -52,6 +54,13 @@ async def chat(request: Request, auth: Auth = Depends(authenticate)):
         call.finish("rejected" if exc.status < 500 else "error", exc.status, exc.code)
         exc.headers |= call.headers
         raise
+    except HTTPException as exc:
+        # Raised while reading a body that is over the size limit.
+        call.finish("rejected", exc.status_code, "request_too_large")
+        raise
+    except ClientDisconnect:
+        call.finish("cancelled", 400, "client_disconnected")
+        return Response(status_code=400)  # nobody is left to read it
     except BaseException:
         call.finish("error", 500, "internal_error")
         raise
@@ -288,7 +297,7 @@ async def hold_budget(
     Returns the recovery step to take, if the user is asking again and the caps and the budget allow one.
     """
     limiter = call.state.limiter
-    prompt = estimate_prompt(req.messages)
+    prompt = estimate_prompt(req.messages, req.response_format)
     plain = worst_cost(backends, prompt, req.max_tokens) + worst_cost(strong, prompt, req.max_tokens)
     with call.trace.span("budget", reserved_usd=plain) as attrs:
         await limiter.check_tokens(call.auth, prompt)
@@ -409,7 +418,7 @@ class UpstreamStream:
         self.call.answer = self.text
         estimated = self.tokens_in is None or self.tokens_out is None
         if self.tokens_in is None:
-            self.tokens_in = estimate_prompt(self.req.messages)
+            self.tokens_in = estimate_prompt(self.req.messages, self.req.response_format)
         if self.tokens_out is None:
             self.tokens_out = estimate_tokens(self.text)
         self.call.charge(self.backend, self.tokens_in, self.tokens_out, estimated)

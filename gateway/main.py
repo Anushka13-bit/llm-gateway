@@ -18,6 +18,11 @@ from gateway.recovery import Recovery
 from gateway.routing.breaker import CircuitBreaker
 
 
+async def no_reset(_conn) -> None:
+    """asyncpg still rolls back an open transaction. Nothing here uses session state such as LISTEN, SET or
+    advisory locks, so its full reset is only an extra round trip, and auth has to wait for it."""
+
+
 def create_app(settings: Settings | None = None, config: GatewayConfig | None = None) -> FastAPI:
     settings = settings or Settings()
     config = config or load_config(settings.config_path)
@@ -26,7 +31,7 @@ def create_app(settings: Settings | None = None, config: GatewayConfig | None = 
     async def lifespan(app: FastAPI):
         state = app.state
         state.settings, state.config = settings, config
-        state.db = await asyncpg.create_pool(settings.database_url, min_size=2, max_size=20)
+        state.db = await asyncpg.create_pool(settings.database_url, min_size=2, max_size=20, reset=no_reset)
         state.limiter = Limiter(settings.redis_url)
         state.background = Background()
         state.providers = build_providers(config)
@@ -50,7 +55,14 @@ def create_app(settings: Settings | None = None, config: GatewayConfig | None = 
         await state.limiter.close()
         await state.db.close()
 
-    app = FastAPI(title="LLM Gateway", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(
+        title="LLM Gateway",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        max_body_size=config.max_body_bytes,
+    )
     install_error_handlers(app)
     app.include_router(chat.router)
     app.include_router(admin.router)

@@ -1,0 +1,104 @@
+# The whole product: two gateways behind a balancer, databases, dashboard and a mock provider.
+#
+#   docker compose -f compose.stack.yaml up --build -d --wait
+#
+# DEMO by default: answers come from the mock provider and are not real. No API keys needed.
+# Then create a key:       docker compose -f compose.stack.yaml exec gateway python -m scripts.create_key demo
+# Read the admin token:    docker compose -f compose.stack.yaml exec gateway cat /run/secrets/admin_token
+# Grafana password (user admin): the same with /run/secrets/grafana_password
+#
+# Both secrets are generated on the first start and kept in a volume. Set ADMIN_TOKEN to choose your own.
+# For real providers set STACK_CONFIG=configs/gateway.yaml and ANTHROPIC_API_KEY or GEMINI_API_KEY. Inside a container,
+# localhost is the container itself, so change the Ollama address there to http://host.docker.internal:11434/v1.
+name: llm-gateway-stack
+
+x-app: &app
+  image: llm-gateway-demo
+  build: {context: ., target: demo}
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+services:
+  postgres:
+    extends: {file: docker-compose.yml, service: postgres}
+    ports: !reset []
+    restart: unless-stopped
+
+  redis:
+    extends: {file: docker-compose.yml, service: redis}
+    ports: !reset []
+    restart: unless-stopped
+
+  setup:
+    <<: *app
+    restart: "no"
+    healthcheck: {disable: true}
+    environment:
+      DATABASE_URL: postgresql://gateway:gateway@postgres:5432/gateway
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+    volumes: [secrets:/run/secrets]
+    command:
+      - sh
+      - -ec
+      - |
+        cd /run/secrets
+        new() { python -c "import secrets; print(secrets.token_urlsafe(24), end='')"; }
+        if [ -n "$$ADMIN_TOKEN" ]; then printf %s "$$ADMIN_TOKEN" > admin_token; fi
+        [ -s admin_token ] || new > admin_token
+        [ -s grafana_password ] || new > grafana_password
+        chmod 600 admin_token
+        cd /app
+        exec python -m gateway.migrate
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  mock:
+    <<: *app
+    environment: {MOCK_LATENCY_MS: 300, MOCK_CHUNK_MS: 30}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/control')"]
+    command: uvicorn mock_provider.main:create_app --factory --host 0.0.0.0 --port 9000
+
+  gateway:
+    <<: *app
+    deploy: {replicas: 2}
+    environment:
+      DATABASE_URL: postgresql://gateway:gateway@postgres:5432/gateway
+      REDIS_URL: redis://redis:6379/0
+      CONFIG_PATH: ${STACK_CONFIG:-configs/demo.yaml}
+      ANTHROPIC_API_KEY:
+      GEMINI_API_KEY:
+    volumes:
+      - secrets:/run/secrets:ro
+      - ./configs:/app/configs:ro
+    stop_grace_period: 30s
+    depends_on:
+      setup: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+      mock: {condition: service_healthy}
+
+  balancer:
+    <<: *app
+    command: python -m scripts.balance gateway:8000 8000
+    ports: ["127.0.0.1:${STACK_PORT:-8000}:8000"]
+    depends_on:
+      gateway: {condition: service_healthy}
+
+  grafana:
+    extends: {file: docker-compose.yml, service: grafana}
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: !reset null
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+    ports: !override ["127.0.0.1:${STACK_GRAFANA_PORT:-3001}:3000"]
+    volumes: [secrets:/run/secrets:ro]
+    restart: unless-stopped
+    depends_on:
+      setup: {condition: service_completed_successfully}
+
+volumes:
+  pgdata:
+  redisdata:
+  secrets:

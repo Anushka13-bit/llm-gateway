@@ -1,3 +1,4 @@
+# Databases and dashboard for development. For the whole product in containers, see compose.stack.yaml.
 services:
   postgres:
     image: pgvector/pgvector:pg16
@@ -5,7 +6,7 @@ services:
       POSTGRES_USER: gateway
       POSTGRES_PASSWORD: gateway
       POSTGRES_DB: gateway
-    ports: ["127.0.0.1:5544:5432"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5544}:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U gateway -d gateway"]
@@ -15,7 +16,7 @@ services:
     image: redis:7
     # Budgets live here, so spend must survive a restart.
     command: redis-server --appendonly yes
-    ports: ["127.0.0.1:6380:6379"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6380}:6379"]
     volumes: [redisdata:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -26,7 +27,7 @@ services:
     environment:
       POSTGRES_PASSWORD: gateway
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
-    ports: ["127.0.0.1:3000:3000"]
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
     volumes:
       - ./dashboard/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./dashboard/grafana/dashboards:/var/lib/grafana/dashboards:ro

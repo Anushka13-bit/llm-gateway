@@ -1,5 +1,6 @@
 """Settings come from the environment, behaviour from a YAML file. Both are validated at startup."""
 
+import os
 from decimal import Decimal
 from typing import Literal
 
@@ -7,9 +8,14 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+SECRETS = "/run/secrets"
+
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # A file such as /run/secrets/admin_token also works, but a value in the environment wins.
+    model_config = SettingsConfigDict(
+        env_file=".env", extra="ignore", secrets_dir=SECRETS if os.path.isdir(SECRETS) else None
+    )
 
     database_url: str = "postgresql://gateway:gateway@localhost:5544/gateway"
     redis_url: str = "redis://localhost:6380/0"
@@ -151,6 +157,8 @@ class GatewayConfig(Strict):
     models: dict[str, Tier]
     # Sent upstream when the client gives no limit, so cost always has an upper bound.
     default_max_tokens: int = Field(default=4096, gt=0)
+    # Larger requests get a 413. The guardrails read every byte on the event loop, so this also bounds that.
+    max_body_bytes: int = Field(default=1_000_000, gt=0)
     resilience: Resilience = Resilience()
     auto: AutoRouting | None = None
     guardrails: Guardrails = Guardrails()

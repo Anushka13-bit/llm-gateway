@@ -109,6 +109,19 @@ async def new_key(body: NewKey, request: Request):
     return await create_key(request.app.state.db, **body.model_dump())
 
 
+@router.delete("/keys/{key_id}")
+async def revoke_key(key_id: int, request: Request):
+    """Takes effect with the next request. The row stays, because logged requests point to it."""
+    row = await request.app.state.db.fetchrow(
+        "UPDATE api_keys SET revoked_at = COALESCE(revoked_at, now()) WHERE id = $1 "
+        "RETURNING id AS key_id, tenant_id, revoked_at",
+        key_id,
+    )
+    if row is None:
+        raise GatewayError(404, "No such key", "key_not_found")
+    return dict(row)
+
+
 class Budget(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

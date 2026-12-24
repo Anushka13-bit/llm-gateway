@@ -16,6 +16,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "locust>=2.48.0",
     "openai",
     "pytest",
     "pytest-asyncio",

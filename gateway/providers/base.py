@@ -5,6 +5,7 @@ from typing import Protocol
 
 import httpx
 
+from gateway.config import ProviderConfig
 from gateway.schemas import ChatRequest, ChatResult, StreamEvent
 
 
@@ -33,6 +34,44 @@ async def upstream_errors():
         raise ProviderError(502, f"provider connection failed ({type(exc).__name__})") from None
     except (KeyError, IndexError, TypeError, json.JSONDecodeError):
         raise ProviderError(502, "provider sent a response we could not read") from None
+
+
+class HttpProvider:
+    """HTTP connections to one provider, in several small pools.
+
+    httpx looks at every connection in a pool, more than once, for each request. One pool with 50 busy
+    connections took most of the gateway's CPU time.
+    """
+
+    PER_POOL = 8
+
+    def __init__(self, cfg: ProviderConfig, headers: dict):
+        self.options = {
+            "base_url": cfg.base_url.rstrip("/"),
+            "headers": headers,
+            "timeout": httpx.Timeout(cfg.timeout_s, connect=5),
+            "verify": httpx.create_ssl_context(),  # slow to build, so all pools share it
+        }
+        self.pools: list[httpx.AsyncClient] = []
+        self.active: list[int] = []
+
+    @asynccontextmanager
+    async def connect(self):
+        """A client with room for one more request. Fills the first pool first, to reuse connections."""
+        n = next((i for i, count in enumerate(self.active) if count < self.PER_POOL), len(self.pools))
+        if n == len(self.pools):
+            self.pools.append(httpx.AsyncClient(**self.options))
+            self.active.append(0)
+        self.active[n] += 1
+        try:
+            async with upstream_errors():
+                yield self.pools[n]
+        finally:
+            self.active[n] -= 1
+
+    async def close(self) -> None:
+        for client in self.pools:
+            await client.aclose()
 
 
 def check_status(response: httpx.Response) -> None:

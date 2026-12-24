@@ -2,6 +2,17 @@
 
 What each version added and what was measured. Newest first.
 
+## v1.0 Hardening (code done, not released)
+
+- **One command** starts the whole product with a fake provider: `docker compose -f compose.stack.yaml up --build -d --wait`. Two gateways, balancer, databases, Grafana. Passwords are generated on the first start.
+- **Load test:** `python -m scripts.load`. Results and conditions are in [docs/results.md](docs/results.md).
+- **Faster:** connections to providers are kept in small pools, and a needless database round trip per query is gone. The gain is measured in isolation, not end to end.
+- **Security fixes:** one tenant could pause a provider for everyone with a malformed `response_format`; a small JSON schema could hang the gateway; requests had no size limit (now 1 MB); text with NUL characters went unlogged; large schemas were missing from the budget reservation, also for retries and the cascade.
+- `DELETE /admin/keys/{key_id}` revokes a key at once.
+- **Lost outcomes:** a quick next message could erase the record of whether a retry helped.
+
+Known gaps are listed in [docs/results.md](docs/results.md).
+
 ## Gemini provider
 
 - Gemini is the second hosted provider, behind Claude in every tier. Set `GEMINI_API_KEY` to switch it on. With only that key, it serves all tiers on its own.

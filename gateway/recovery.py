@@ -254,7 +254,8 @@ class Check:
             return step
         if stronger is None:
             return None
-        return Step(1, reason, stronger, tiers[stronger], req.messages, estimate_prompt(req.messages))
+        tokens = estimate_prompt(req.messages, req.response_format)
+        return Step(1, reason, stronger, tiers[stronger], req.messages, tokens)
 
     def clarify(self, req: ChatRequest, alias: str, backends: list[Backend]) -> Step:
         messages = [*req.messages, Message(role="system", content=CLARIFY)]
@@ -274,7 +275,7 @@ class Check:
         if not earlier or not rewriters:
             return None
         # The rewritten request replaces the attempts, so the original size plus the rewrite is enough.
-        tokens = estimate_prompt(req.messages) + REWRITE_TOKENS
+        tokens = estimate_prompt(req.messages, req.response_format) + REWRITE_TOKENS
         attempts = [*earlier, req.messages[-1].content]
         return Step(2, reason, alias, tiers[alias], kept, tokens, attempts, rewriters)
 

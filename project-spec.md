@@ -207,7 +207,7 @@ Response headers: `X-Trace-Id`, `X-Gateway-Cache`, `X-Gateway-Model`, `X-Gateway
 
 ### 7.2 Admin endpoints (admin token, compared in constant time)
 
-`POST /admin/keys`, `PUT /admin/budgets/{tenant_id}` with `daily_usd` and `monthly_usd`, `GET /admin/requests`, `GET /admin/traces/{trace_id}`, `GET /admin/frustration`. Eval runs start from the CLI; `POST /admin/evals` is deferred because nothing needs it yet.
+`POST /admin/keys`, `DELETE /admin/keys/{key_id}`, `PUT /admin/budgets/{tenant_id}` with `daily_usd` and `monthly_usd`, `GET /admin/requests`, `GET /admin/traces/{trace_id}`, `GET /admin/frustration`. Eval runs start from the CLI; `POST /admin/evals` is deferred because nothing needs it yet.
 
 ### 7.3 Errors
 
@@ -345,10 +345,10 @@ Prices and Claude behaviour were checked against the Claude docs on 2026-12-24.
 
 ## 15. Deliverables
 
-- [ ] Gateway runs with one `docker compose` command
-- [ ] Dashboard: spend, latency, cache
+- [x] Gateway runs with one `docker compose` command
+- [x] Dashboard: spend, latency, cache
 - [ ] Reproducible benchmark with results table
-- [ ] Load test results with p95 overhead
-- [ ] README with architecture diagram and trade-offs
+- [x] Load test results with p95 overhead
+- [x] README with architecture diagram and trade-offs
 - [ ] 2-minute demo video
-- [ ] Write-up: what broke, what was measured, what to improve
+- [x] Write-up: what broke, what was measured, what to improve

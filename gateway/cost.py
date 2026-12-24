@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 
 from gateway.config import Price
@@ -16,5 +17,6 @@ def estimate_tokens(text: str) -> int:
     return len(text.encode()) // 3 + 1
 
 
-def estimate_prompt(messages: list[Message]) -> int:
-    return sum(estimate_tokens(m.content) + 4 for m in messages)
+def estimate_prompt(messages: list[Message], response_format: dict | None = None) -> int:
+    schema = estimate_tokens(json.dumps(response_format)) if response_format else 0  # billed as input
+    return sum(estimate_tokens(m.content) + 4 for m in messages) + schema

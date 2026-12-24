@@ -74,7 +74,10 @@ class Call:
     def keep_prompt(self, messages: list[Message], redacted: bool) -> None:
         """Remember the prompt if the tenant's storage setting asks for this version of it."""
         if self.auth.prompt_storage == ("redacted" if redacted else "full"):
-            self.prompt = json.dumps([m.model_dump() for m in messages])
+            # Postgres cannot store NUL, and one bad row would lose the request's log entry too.
+            self.prompt = json.dumps(
+                [m.model_dump() | {"content": m.content.replace("\0", "")} for m in messages]
+            )
 
     def charge(self, backend: Backend, tokens_in: int, tokens_out: int, estimated: bool = False) -> None:
         """Add the cost of one upstream answer. A request can have several."""
@@ -122,7 +125,9 @@ class Call:
             await conn.execute(INSERT_REQUEST, *(self.row.get(c) for c in COLUMNS))
             await conn.executemany(INSERT_SPAN, spans)
             if self.prompt:
-                answer = self.answer if self.auth.prompt_storage == "full" else redact(self.answer)[0]
+                answer = self.answer.replace("\0", "")
+                if self.auth.prompt_storage != "full":
+                    answer = redact(answer)[0]
                 await conn.execute(
                     INSERT_PAYLOAD,
                     self.trace_id,

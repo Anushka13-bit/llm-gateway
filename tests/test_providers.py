@@ -26,11 +26,7 @@ CLAUDE_STREAM = [
 
 def claude(handler) -> AnthropicProvider:
     provider = AnthropicProvider(ProviderConfig(type="anthropic", base_url="https://claude.test"), "secret")
-    provider.client = httpx.AsyncClient(
-        transport=httpx.MockTransport(handler),
-        base_url="https://claude.test",
-        headers=provider.client.headers,
-    )
+    provider.options["transport"] = httpx.MockTransport(handler)
     return provider
 
 
@@ -119,7 +115,7 @@ async def test_timeout_is_retryable(mock, mock_url):
 
 def compatible(handler) -> OpenAICompatProvider:
     provider = OpenAICompatProvider(ProviderConfig(type="openai_compat", base_url="https://g.test"), "k")
-    provider.client = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="https://g.test")
+    provider.options["transport"] = httpx.MockTransport(handler)
     return provider
 
 
