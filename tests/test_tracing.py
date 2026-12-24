@@ -73,7 +73,8 @@ def test_cancelled_stream_cost_is_estimated(client, mock):
 @pytest.mark.parametrize("stream", [False, True])
 def test_trace_shows_each_stage(client, admin, stream):
     trace = get_trace(admin, client.chat(stream=stream))
-    assert [s["name"] for s in trace["spans"]] == ["auth", "rate_limit", "route", "budget", "provider_call"]
+    stages = ["auth", "rate_limit", "route", "budget", "provider_call"]
+    assert [s["name"] for s in trace["spans"]] == stages
     assert all(s["duration_ms"] > 0 for s in trace["spans"])
     assert trace["request"]["status"] == "ok"
 

@@ -112,10 +112,10 @@ Each bullet under "Issues" below is one GitHub issue, in the order listed. Close
 6. `test(routing)`: chaos script with one provider failing 30% of the time
 
 **Done when**
-- [ ] Chaos run succeeds at least 99% of the time (PRD headline: 99.5%)
-- [ ] Breaker opens, probes and recovers, including when the probe gets a 400 or is cancelled
-- [ ] A 400 is neither retried nor counted against the breaker
-- [ ] With every backend dead, the client gets 502 or 503 within the deadline
+- [x] Chaos run succeeds at least 99% of the time (PRD headline: 99.5%)
+- [x] Breaker opens, probes and recovers, including when the probe gets a 400 or is cancelled
+- [x] A 400 is neither retried nor counted against the breaker
+- [x] With every backend dead, the client gets 502 or 503 within the deadline
 
 ## v0.6 Guardrails
 

@@ -3,6 +3,7 @@ import pytest
 
 from gateway.config import GatewayConfig, Settings
 from gateway.main import create_app
+from scripts.live import LiveServer
 from tests.conftest import (
     ADMIN_TOKEN,
     DATABASE_URL,
@@ -13,7 +14,6 @@ from tests.conftest import (
     seen,
     sql,
 )
-from tests.live import LiveServer
 
 HELLO = [{"role": "user", "content": "hello there"}]
 

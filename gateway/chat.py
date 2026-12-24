@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
@@ -8,7 +10,8 @@ from gateway.config import Backend
 from gateway.cost import cost_usd, estimate_prompt, estimate_tokens
 from gateway.errors import GatewayError
 from gateway.providers.base import ProviderError
-from gateway.schemas import ChatRequest, StreamEvent, parse_chat_request
+from gateway.routing.router import choose_alias, first_success
+from gateway.schemas import ChatRequest, ChatResult, StreamEvent, parse_chat_request
 
 router = APIRouter()
 
@@ -21,8 +24,13 @@ def as_gateway_error(exc: ProviderError) -> GatewayError:
 
 @router.get("/v1/models")
 async def models(request: Request, auth: Auth = Depends(authenticate)):
-    names = [a for a, backends in request.app.state.tiers.items() if backends and auth.may_use(a)]
-    data = [{"id": n, "object": "model", "created": 0, "owned_by": "gateway"} for n in names]
+    state = request.app.state
+    names = [a for a, backends in state.tiers.items() if backends]
+    if state.config.auto and names:
+        names.append("auto")
+    data = [
+        {"id": n, "object": "model", "created": 0, "owned_by": "gateway"} for n in names if auth.may_use(n)
+    ]
     return {"object": "list", "data": data}
 
 
@@ -46,41 +54,62 @@ async def handle(call: Call, raw: bytes):
         await state.limiter.check_requests(call.auth)
     req = parse_chat_request(raw)
     call.row |= {"model_requested": req.model, "stream": req.stream}
-    backends = state.tiers.get(req.model)
-    if backends is None:
+    known = req.model in state.tiers or (req.model == "auto" and state.config.auto)
+    if not known:
         raise GatewayError(400, f"Unknown model: {req.model}", "unknown_model")
     if not call.auth.may_use(req.model):
         raise GatewayError(403, f"This key may not use model: {req.model}", "model_not_allowed")
-    if not backends:
-        raise GatewayError(503, f"No provider is configured for model: {req.model}", "no_backend")
+    backends = route(call, req)
     req.max_tokens = req.max_tokens or state.config.default_max_tokens
-    backend = backends[0]
-    with call.trace.span("route", alias=req.model, provider=backend.provider, model=backend.model):
+    await hold_budget(call, req, backends)
+
+    async def answer(backend: Backend, attempt: int) -> ChatResult:
         call.row |= {"model_used": backend.model, "backend": backend.provider}
-        call.headers["X-Gateway-Model"] = backend.model
-    provider = state.providers[backend.provider]
-    await hold_budget(call, req, [backend])
+        with call.trace.span(
+            "provider_call", provider=backend.provider, model=backend.model, attempt=attempt
+        ) as attrs:
+            result = await state.providers[backend.provider].complete(req, backend.model)
+            attrs |= {"tokens_in": result.tokens_in, "tokens_out": result.tokens_out}
+            return result
 
-    if not req.stream:
-        try:
-            with call.trace.span("provider_call", provider=backend.provider, model=backend.model) as attrs:
-                result = await provider.complete(req, backend.model)
-                attrs |= {"tokens_in": result.tokens_in, "tokens_out": result.tokens_out}
-        except ProviderError as exc:
-            raise as_gateway_error(exc) from exc
-        call.charge(backend, result.tokens_in, result.tokens_out)
-        call.headers["X-Gateway-Cost-USD"] = f"{call.cost:.8f}"
-        call.finish("ok", 200)
-        return JSONResponse(sse.full_response(call.completion_id, req.model, result), headers=call.headers)
-
-    stream = UpstreamStream(call, req, backend)
-    try:
-        # Headers are sent with the first chunk, so a dead provider must be noticed before that.
+    async def open_stream(backend: Backend, attempt: int) -> UpstreamStream:
+        # Headers are sent with the first chunk, so falling back is only possible until then.
+        call.row |= {"model_used": backend.model, "backend": backend.provider}
+        stream = UpstreamStream(call, req, backend, attempt)
         await stream.open()
+        return stream
+
+    try:
+        async with asyncio.timeout(state.config.resilience.deadline_s):
+            backend, reply = await first_success(call, backends, open_stream if req.stream else answer)
     except ProviderError as exc:
         raise as_gateway_error(exc) from exc
-    # The generator may never start if the client is already gone, so closing is the response's job.
-    return sse.SSEResponse(stream_body(call, req, stream), call.headers, on_close=stream.on_close)
+    except TimeoutError as exc:
+        raise GatewayError(504, "No provider answered in time", "deadline_exceeded") from exc
+    call.headers["X-Gateway-Model"] = backend.model
+
+    if req.stream:
+        # The generator may never start if the client is already gone, so closing is the response's job.
+        return sse.SSEResponse(stream_body(call, req, reply), call.headers, on_close=reply.on_close)
+    call.charge(backend, reply.tokens_in, reply.tokens_out)
+    call.headers["X-Gateway-Cost-USD"] = f"{call.cost:.8f}"
+    call.finish("ok", 200)
+    return JSONResponse(sse.full_response(call.completion_id, req.model, reply), headers=call.headers)
+
+
+def route(call: Call, req: ChatRequest) -> list[Backend]:
+    tiers = call.state.tiers
+    alias, reason = req.model, "requested"
+    if alias == "auto":
+        alias, reason = choose_alias(call.state.config.auto, req, call.auth.tenant)
+        if not tiers[alias]:
+            # The chosen tier has no provider key configured. Any working tier beats an error.
+            usable = next((a for a, backends in tiers.items() if backends), alias)
+            alias, reason = usable, f"{reason}, but {alias} has no provider"
+    with call.trace.span("route", alias=alias, reason=reason):
+        if not tiers[alias]:
+            raise GatewayError(503, f"No provider is configured for model: {alias}", "no_backend")
+    return tiers[alias]
 
 
 async def hold_budget(call: Call, req: ChatRequest, backends: list[Backend]) -> None:
@@ -96,14 +125,16 @@ async def hold_budget(call: Call, req: ChatRequest, backends: list[Backend]) -> 
 class UpstreamStream:
     """A provider stream that keeps count of what was used, however it ends."""
 
-    def __init__(self, call: Call, req: ChatRequest, backend: Backend):
+    def __init__(self, call: Call, req: ChatRequest, backend: Backend, attempt: int):
         self.call, self.req, self.backend = call, req, backend
         self.events = call.state.providers[backend.provider].stream(req, backend.model)
         self.opening: list[StreamEvent] = []
         self.parts: list[str] = []
         self.tokens_in = self.tokens_out = None
         self.finish_reason = "stop"
-        self.span = call.trace.span("provider_call", provider=backend.provider, model=backend.model)
+        self.span = call.trace.span(
+            "provider_call", provider=backend.provider, model=backend.model, attempt=attempt
+        )
         self.charged = False
 
     async def open(self) -> None:
@@ -172,6 +203,7 @@ async def stream_body(call: Call, req: ChatRequest, stream: UpstreamStream):
         yield sse.DONE
     except ProviderError as exc:
         error = as_gateway_error(exc)
+        call.state.breakers[stream.backend.provider].failure()
         stream.charge()
         call.finish("error", 200, error.code)
         yield sse.event(error.body())

@@ -12,7 +12,7 @@ from gateway.config import GatewayConfig, Settings
 from gateway.main import create_app
 from gateway.migrate import migrate
 from mock_provider.main import create_app as create_mock
-from tests.live import LiveServer
+from scripts.live import LiveServer
 
 # Each parallel test worker gets its own database, so tests never see each other's rows.
 WORKER = os.getenv("PYTEST_XDIST_WORKER", "gw0")
@@ -112,6 +112,7 @@ def base_config(mock_url: str) -> dict:
                 "api_key_env": "UNSET_TEST_KEY",
             },
         },
+        "resilience": {"backoff_s": 0.01},
         "models": {
             "fast": {"backends": [backend("mock-small")]},
             "best": {"backends": [backend("mock-large", price={"input": 10, "output": 20})]},
@@ -142,7 +143,15 @@ def make_gateway(mock_url):
 
 
 class Client(httpx.Client):
-    """An app using the gateway with one API key."""
+    """An app using the gateway with one API key.
+
+    Every connection is kept. Otherwise httpx, when shared by threads, can close a "spare" connection
+    that another thread has just picked up, and that request then hangs until it times out.
+    """
+
+    def __init__(self, **kwargs):
+        limits = httpx.Limits(max_connections=100, max_keepalive_connections=100)
+        super().__init__(limits=limits, **kwargs)
 
     def chat(self, content="hello there", model="fast", headers=None, **fields) -> httpx.Response:
         messages = fields.pop("messages", [{"role": "user", "content": content}])

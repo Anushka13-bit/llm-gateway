@@ -5,7 +5,7 @@ OpenAI-compatible proxy in front of several LLM providers. It adds auth, limits,
 - [project-spec.md](project-spec.md): requirements, architecture, API, data model. The source of truth. Read section 12 before copying code from the original PDF guide; it lists known bugs.
 - [docs/plan.md](docs/plan.md): versions, issues, acceptance checks.
 
-**Status:** v0.4 done. See [CHANGELOG.md](CHANGELOG.md) for what each version added and measured.
+**Status:** v0.5 done. See [CHANGELOG.md](CHANGELOG.md) for what each version added and measured.
 
 ## Commands
 

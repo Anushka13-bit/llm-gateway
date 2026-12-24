@@ -54,11 +54,38 @@ class Tier(Strict):
     backends: list[Backend] = Field(min_length=1)
 
 
+class Rule(Strict):
+    """Matches when every condition given is true."""
+
+    max_prompt_tokens: int | None = None
+    keywords_any: list[str] = []
+    use: str
+
+
+class AutoRouting(Strict):
+    rules: list[Rule] = []
+    default: str
+    # Tenant name to alias. Wins over the rules.
+    tenants: dict[str, str] = {}
+
+
+class Resilience(Strict):
+    attempts: int = Field(default=2, ge=1)
+    backoff_s: float = 0.2
+    # Total time to get an answer (or the first streamed text) across all retries and backends.
+    deadline_s: float = 60
+    breaker_threshold: int = 5
+    breaker_window_s: float = 30
+    breaker_cooldown_s: float = 20
+
+
 class GatewayConfig(Strict):
     providers: dict[str, ProviderConfig]
     models: dict[str, Tier]
     # Sent upstream when the client gives no limit, so cost always has an upper bound.
     default_max_tokens: int = Field(default=4096, gt=0)
+    resilience: Resilience = Resilience()
+    auto: AutoRouting | None = None
 
     @model_validator(mode="after")
     def backends_exist(self):
@@ -66,6 +93,12 @@ class GatewayConfig(Strict):
             for backend in tier.backends:
                 if backend.provider not in self.providers:
                     raise ValueError(f"model '{alias}' uses unknown provider '{backend.provider}'")
+        if self.auto:
+            targets = {self.auto.default, *(r.use for r in self.auto.rules), *self.auto.tenants.values()}
+            if unknown := targets - set(self.models):
+                raise ValueError(f"auto routing uses unknown models: {', '.join(sorted(unknown))}")
+        if "auto" in self.models:
+            raise ValueError("'auto' is reserved for routing")
         return self
 
 
