@@ -1,0 +1,26 @@
+# DEMO ONLY. Every answer is invented by the mock provider, and so are the prices. No API keys needed.
+# Used by compose.stack.yaml. For real models use configs/gateway.yaml.
+providers:
+  mock: {type: openai_compat, base_url: "http://mock:9000/v1"}
+
+models:
+  fast:
+    backends:
+      - {provider: mock, model: demo-mock-small, price: {input: 0.10, output: 0.50}}
+  balanced:
+    backends:
+      - {provider: mock, model: demo-mock-medium, price: {input: 2, output: 10}}
+  best:
+    backends:
+      - {provider: mock, model: demo-mock-large, price: {input: 4, output: 20}}
+
+auto:
+  rules:
+    - {keywords_any: [debug, prove, architecture, refactor, step by step], use: best}
+    - {max_prompt_tokens: 300, keywords_any: [summarize, classify, extract, translate], use: fast}
+  default: balanced
+
+cache:
+  provider: mock
+  model: demo-mock-embed    # counts words, so it only recognises questions that use the same words
+  threshold: 0.94

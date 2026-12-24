@@ -1,0 +1,11 @@
+# Nothing gets into an image unless it is listed here, so .env and other secrets cannot.
+*
+!pyproject.toml
+!uv.lock
+!gateway
+!migrations
+!configs
+!mock_provider
+!scripts
+**/__pycache__
+**/.env*

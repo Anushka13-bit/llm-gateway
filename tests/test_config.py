@@ -21,3 +21,15 @@ def test_unknown_provider_is_rejected():
 def test_shipped_config_is_valid_and_has_no_mock():
     config = load_config("configs/gateway.yaml")
     assert "mock" not in str(config).lower()
+
+
+def test_demo_config_is_valid_and_all_mock():
+    config = load_config("configs/demo.yaml")
+    assert set(config.providers) == {"mock"}
+    assert all(b.model.startswith("demo-mock") for t in config.models.values() for b in t.backends)
+
+
+def test_admin_token_can_come_from_a_secrets_file(tmp_path, monkeypatch):
+    monkeypatch.delenv("ADMIN_TOKEN", raising=False)
+    (tmp_path / "admin_token").write_text("a-token-from-a-file")
+    assert Settings(_env_file=None, _secrets_dir=tmp_path).admin_token == "a-token-from-a-file"
