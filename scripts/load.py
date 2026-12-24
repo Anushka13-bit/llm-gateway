@@ -26,6 +26,7 @@ from urllib.parse import urlsplit
 
 import asyncpg
 import httpx
+import psutil
 import redis
 
 from gateway.auth import create_key
@@ -37,8 +38,8 @@ REDIS_DB = 15
 TOKEN = "load-test-only-token"
 OVERHEAD = """
 SELECT count(*) AS n, coalesce(sum((status <> 'ok')::int), 0) AS failed,
-  percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms - upstream_ms) AS p50,
-  percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms - upstream_ms) AS p95
+  percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms - upstream_ms) FILTER (WHERE status = 'ok') AS p50,
+  percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms - upstream_ms) FILTER (WHERE status = 'ok') AS p95
 FROM requests WHERE created_at BETWEEN $1 AND $2
 """
 STAGES = """
@@ -72,6 +73,11 @@ def wait_for(url: str, process: subprocess.Popen) -> None:
         except httpx.TransportError:
             time.sleep(0.1)
     raise SystemExit(f"nothing answered at {url}")
+
+
+def cpu_seconds(process: subprocess.Popen) -> float:
+    times = psutil.Process(process.pid).cpu_times()
+    return times.user + times.system
 
 
 def locust(target: str, key: str, model: str, users: int, rate: float, seconds: int, out: Path) -> dict:
@@ -166,6 +172,7 @@ def main() -> None:
                 ("max", gateway, "fast", 0),
             ):
                 start = asyncio.run(database_now(db_url))
+                cpu = cpu_seconds(processes[1])
                 run = runs[name] = locust(target, key, model, args.users, rate, args.seconds, out)
                 line = (
                     f"{name:6} {run['rps']:6.0f} req/s  client p50 {run['p50']:6.1f} p95 {run['p95']:6.1f} ms"
@@ -177,7 +184,8 @@ def main() -> None:
                 overhead, stages = asyncio.run(traces(db_url, start, asyncio.run(database_now(db_url))))
                 print(
                     f"       overhead in {overhead['n']} traces: p50 {overhead['p50']:.1f} "
-                    f"p95 {overhead['p95']:.1f} ms, not ok: {overhead['failed']}"
+                    f"p95 {overhead['p95']:.1f} ms, not ok: {overhead['failed']}, "
+                    f"gateway CPU {(cpu_seconds(processes[1]) - cpu) / overhead['n'] * 1000:.1f} ms a request"
                 )
                 print("       stage p50/p95:", ", ".join(f"{s[0]} {s[1]:.1f}/{s[2]:.1f}" for s in stages))
             extra = {p: runs["steady"][p] - runs["direct"][p] for p in ("p50", "p95")}
