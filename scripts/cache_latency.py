@@ -16,9 +16,9 @@ from gateway.config import Settings
 FILL = """
 INSERT INTO cache_entries
   (tenant_id, scope, fingerprint, embedding, response, model, tokens_in, tokens_out, expires_at)
-SELECT tenant_id, scope, ARRAY['', 'filler', 'filler'], $3::text::vector, 'filler', 'filler', 1, 1,
+SELECT tenant_id, scope, ARRAY['', 'filler', 'filler ' || n], $3::text::vector, 'filler', 'filler', 1, 1,
   now() + interval '1 hour'
-FROM cache_entries, generate_series(1, $2::int) WHERE id = $1
+FROM cache_entries, generate_series(1, $2::int) n WHERE id = $1
 """
 TIMES = """
 SELECT attributes->>'status' AS status, count(*) AS n,
