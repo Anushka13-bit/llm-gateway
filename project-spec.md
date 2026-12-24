@@ -117,7 +117,7 @@ P0 = must have for the demo, P1 = should have, P2 = stretch. IDs are used in Git
 ### Semantic cache
 | ID | Pri | Requirement | Version |
 |---|---|---|---|
-| CCH-1 | P0 | Local embedding, cosine lookup, serve above a threshold | v0.7 |
+| CCH-1 | P0 | Local embedding, cosine lookup, serve above a threshold if numbers, opposites and word order agree | v0.7 |
 | CCH-2 | P0 | Scope by tenant, model alias, system prompt and output-shaping options | v0.7 |
 | CCH-3 | P0 | Threshold and TTL in config; per-request opt-out | v0.7 |
 | CCH-4 | P1 | Skip for tools, high temperature and time-sensitive prompts | v0.7 |
@@ -188,7 +188,7 @@ P0 = must have for the demo, P1 = should have, P2 = stretch. IDs are used in Git
 | Gateway | Python 3.12, FastAPI, httpx | Native async streaming, quick to build |
 | Counters, sessions | Redis 7 with Lua | Atomic updates |
 | Storage | Postgres 16 + pgvector, asyncpg | One database for logs and vectors |
-| Embeddings | all-MiniLM-L6-v2, 384 dimensions, local CPU | Free, no network hop |
+| Embeddings | nomic-embed-text through Ollama, 768 dimensions | Free and local, with no machine-learning packages in the gateway. Any `/embeddings` endpoint works |
 | Dashboard | Grafana; small Streamlit trace explorer | Fast to build |
 | Evals | Python CLI, JSONL datasets | Reproducible |
 | Load test | Locust | Python, like the rest |
@@ -229,7 +229,7 @@ Response headers: `X-Trace-Id`, `X-Gateway-Cache`, `X-Gateway-Model`, `X-Gateway
 | requests | trace_id, tenant_id, key_id, model_requested, model_used, backend, tokens_in, tokens_out, usage_estimated, cost_usd, latency_ms, upstream_ms, status, http_status, cache_status, session_id, intervention, error |
 | request_payloads | trace_id, messages, response, expires_at (written only if the tenant allows it) |
 | spans | trace_id, seq, parent_seq, name, start_ts, duration_ms, attributes |
-| cache_entries | tenant_id, model_family, scope_hash, prompt_text, embedding, response, tokens_out, expires_at, hit_count, evicted_reason |
+| cache_entries | tenant_id, scope, fingerprint, embedding, response, model, tokens_in, tokens_out, expires_at, hit_count, evicted_reason. The prompt is not stored |
 | conversations | tenant_id, user_ref, started_at, last_seen_at, attempt_count, frustration_score, status |
 | turn_signals | request_id, conversation_id, signal_type, value |
 | interventions | request_id, level, type, reason, extra_cost_usd, outcome |

@@ -142,9 +142,9 @@ Each bullet under "Issues" below is one GitHub issue, in the order listed. Close
 6. `feat(dashboard)`: hit-rate panel (DSH-3)
 
 **Done when**
-- [ ] Threshold comes from the precision table (at least 0.98 precision)
-- [ ] Another tenant, system prompt, alias or output format never hits
-- [ ] Truncated or failed answers are never stored
+- [x] Threshold comes from the precision table (at least 0.98 precision)
+- [x] Another tenant, system prompt, alias or output format never hits
+- [x] Truncated or failed answers are never stored
 - [ ] p95 lookup time is measured and fits the 50 ms budget
 
 ## v0.8 Eval harness

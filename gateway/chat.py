@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 
 from gateway import guardrails, sse
 from gateway.auth import Auth, authenticate
+from gateway.cache import Hit, skip_reason
 from gateway.call import Call
 from gateway.config import Backend
 from gateway.cost import cost_usd, estimate_prompt, estimate_tokens
@@ -38,7 +39,8 @@ async def models(request: Request, auth: Auth = Depends(authenticate)):
 async def chat(request: Request, auth: Auth = Depends(authenticate)):
     call = Call(request.app.state, auth, request.state.started)
     try:
-        return await handle(call, await request.body())
+        bypass = request.headers.get("x-cache", "").lower() == "bypass"
+        return await handle(call, await request.body(), bypass)
     except GatewayError as exc:
         call.finish("rejected" if exc.status < 500 else "error", exc.status, exc.code)
         exc.headers |= call.headers
@@ -48,7 +50,7 @@ async def chat(request: Request, auth: Auth = Depends(authenticate)):
         raise
 
 
-async def handle(call: Call, raw: bytes):
+async def handle(call: Call, raw: bytes, bypass_cache: bool):
     state = call.state
     with call.trace.span("rate_limit"):
         await state.limiter.check_requests(call.auth)
@@ -61,12 +63,20 @@ async def handle(call: Call, raw: bytes):
         raise GatewayError(403, f"This key may not use model: {req.model}", "model_not_allowed")
     call.keep_prompt(req.messages, redacted=False)
     with call.trace.span("guardrails") as attrs:
-        attrs |= guardrails.check_input(state.config.guardrails, req)
-    if attrs["flagged"]:
+        checks = guardrails.check_input(state.config.guardrails, req)
+        attrs |= checks
+    if checks["flagged"]:
         call.flag("possible-injection")
     call.keep_prompt(req.messages, redacted=True)
-    backends = route(call, req)
+    alias, backends = route(call, req)
     req.max_tokens = req.max_tokens or state.config.default_max_tokens
+    if state.cache:
+        # Placeholders hide what was asked: "[CARD]" stands for any card. Suspicious prompts could
+        # plant a bad answer for others.
+        unsafe = "redacted" if checks["pii"] else "flagged" if checks["flagged"] else None
+        hit = await find_cached(call, req, alias, backends, "bypass" if bypass_cache else unsafe)
+        if hit:
+            return serve_cached(call, req, hit)
     await hold_budget(call, req, backends)
 
     async def answer(backend: Backend, attempt: int) -> ChatResult:
@@ -99,12 +109,80 @@ async def handle(call: Call, raw: bytes):
         return sse.SSEResponse(stream_body(call, req, reply), call.headers, on_close=reply.on_close)
     call.charge(backend, reply.tokens_in, reply.tokens_out)
     check_output(call, req, reply)
+    store_answer(call, req, backend, reply)
     call.headers["X-Gateway-Cost-USD"] = f"{call.cost:.8f}"
     call.finish("ok", 200)
     return JSONResponse(sse.full_response(call.completion_id, req.model, reply), headers=call.headers)
 
 
-def route(call: Call, req: ChatRequest) -> list[Backend]:
+async def find_cached(call: Call, req: ChatRequest, alias: str, backends: list, skip: str | None):
+    """The cached answer, or None. On a miss, remembers where this answer should be stored."""
+    cache = call.state.cache
+    skip = skip or skip_reason(req)
+    hit = None
+    with call.trace.span("cache_lookup") as attrs:
+        if skip:
+            status, attrs["reason"] = "skip", skip
+        else:
+            scope = cache.scope(req, alias, backends)
+            text = req.messages[-1].content
+            hit, call.cache_slot = await cache.lookup(call.auth.tenant_id, scope, text, attrs)
+            status = "hit" if hit else "miss"
+        attrs["status"] = status
+    call.row["cache_status"] = call.headers["X-Gateway-Cache"] = status
+    return hit
+
+
+def serve_cached(call: Call, req: ChatRequest, hit: Hit):
+    call.state.background.spawn(call.state.cache.count_hit(hit.entry_id))
+    call.row["model_used"] = call.headers["X-Gateway-Model"] = hit.model
+    call.answer = hit.result.text
+    if req.stream:
+        return sse.SSEResponse(
+            replay(call, req, hit.result),
+            call.headers,
+            on_close=lambda: call.finish("cancelled", 200, "client_disconnected"),
+        )
+    call.headers["X-Gateway-Cost-USD"] = f"{call.cost:.8f}"
+    call.finish("ok", 200)
+    return JSONResponse(sse.full_response(call.completion_id, req.model, hit.result), headers=call.headers)
+
+
+async def replay(call: Call, req: ChatRequest, result: ChatResult):
+    def chunk(delta: dict) -> str:
+        return sse.event(sse.chunk(call.completion_id, req.model, delta))
+
+    yield chunk({"role": "assistant", "content": ""})
+    for piece in sse.pieces(result.text):
+        yield chunk({"content": piece})
+    for part in stream_end(call, req, result):
+        yield part
+
+
+def stream_end(call: Call, req: ChatRequest, result: ChatResult):
+    """The closing events of a successful stream. The request is logged before the last one."""
+    yield sse.event(sse.chunk(call.completion_id, req.model, {}, result.finish_reason))
+    if req.stream_options.include_usage:
+        usage = sse.usage_body(result.tokens_in, result.tokens_out)
+        yield sse.event(sse.chunk(call.completion_id, req.model, {}) | {"choices": [], "usage": usage})
+    call.finish("ok", 200)
+    yield sse.DONE
+
+
+def store_answer(call: Call, req: ChatRequest, backend: Backend, answer: ChatResult) -> None:
+    """Keep a complete, usable answer. Truncated, empty or invalid ones are never stored."""
+    if not call.cache_slot or answer.finish_reason != "stop" or not answer.text.strip():
+        return
+    if req.wants_json and not guardrails.valid_json(req, answer.text):
+        return
+    # Streamed answers were not cleaned on the way out, so clean them before others can see them.
+    text, _ = guardrails.clean_output(call.state.config.guardrails, answer.text)
+    clean = ChatResult(text, answer.tokens_in, answer.tokens_out)
+    store = call.state.cache.store(call.auth.tenant_id, call.cache_slot, backend.model, clean)
+    call.state.background.spawn(store)
+
+
+def route(call: Call, req: ChatRequest) -> tuple[str, list[Backend]]:
     tiers = call.state.tiers
     alias, reason = req.model, "requested"
     if alias == "auto":
@@ -116,7 +194,7 @@ def route(call: Call, req: ChatRequest) -> list[Backend]:
     with call.trace.span("route", alias=alias, reason=reason):
         if not tiers[alias]:
             raise GatewayError(503, f"No provider is configured for model: {alias}", "no_backend")
-    return tiers[alias]
+    return alias, tiers[alias]
 
 
 def check_output(call: Call, req: ChatRequest, reply: ChatResult) -> None:
@@ -205,8 +283,8 @@ class UpstreamStream:
 
 
 async def stream_body(call: Call, req: ChatRequest, stream: UpstreamStream):
-    def chunk(delta: dict, finish: str | None = None) -> str:
-        return sse.event(sse.chunk(call.completion_id, req.model, delta, finish))
+    def chunk(delta: dict) -> str:
+        return sse.event(sse.chunk(call.completion_id, req.model, delta))
 
     try:
         yield chunk({"role": "assistant", "content": ""})
@@ -216,12 +294,10 @@ async def stream_body(call: Call, req: ChatRequest, stream: UpstreamStream):
         # The text has already been sent, so for streams this is a record and not a filter.
         if req.wants_json:
             call.trace.add("output_check", 0, valid_json=guardrails.valid_json(req, stream.text))
-        yield chunk({}, stream.finish_reason)
-        if req.stream_options.include_usage:
-            usage = sse.usage_body(stream.tokens_in, stream.tokens_out)
-            yield sse.event(sse.chunk(call.completion_id, req.model, {}) | {"choices": [], "usage": usage})
-        call.finish("ok", 200)
-        yield sse.DONE
+        result = ChatResult(stream.text, stream.tokens_in, stream.tokens_out, stream.finish_reason)
+        store_answer(call, req, stream.backend, result)
+        for part in stream_end(call, req, result):
+            yield part
     except ProviderError as exc:
         error = as_gateway_error(exc)
         call.state.breakers[stream.backend.provider].failure()

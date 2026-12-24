@@ -10,7 +10,7 @@ providers:
 models:
   fast:
     backends:
-      - {provider: ollama, model: "llama3.2:latest", price: {input: 0, output: 0}}
+      - {provider: ollama, model: "mistral:latest", price: {input: 0, output: 0}}
       - {provider: anthropic, model: claude-haiku-5-5, price: {input: 0.10, output: 0.50}}
   balanced:
     backends:
@@ -28,3 +28,9 @@ auto:
 guardrails:
   pii: redact        # redact, block or off
   injection: flag    # flag, block or off
+
+cache:
+  provider: ollama
+  model: nomic-embed-text    # needs: ollama pull nomic-embed-text (274 MB). Without it every lookup is a miss.
+  threshold: 0.94    # chosen with: python -m evals.cache.tune
+  ttl_hours: 24
