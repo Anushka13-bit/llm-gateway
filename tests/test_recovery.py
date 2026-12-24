@@ -75,16 +75,17 @@ def conversations(client) -> list[str]:
 def test_a_reask_never_gets_the_rejected_cached_answer(start, mock, similarity, again, stream):
     # Without a similarity threshold, REWORDED is noticed only because the cache matches the same entry.
     client = start(cache=CACHE | {"threshold": 0.9}, similarity=similarity, max_level=0)
-    mock.put("/control/mock-small", json={"reply": "bad answer"})
+    # Not "bad": random ids are hexadecimal and can contain that.
+    mock.put("/control/mock-small", json={"reply": "rubbish answer"})
     ask(client, stream=stream)
     assert len(entries(client)) == 1
     mock.put("/control/mock-small", json={"reply": "good answer"})
     second = ask(client, again, stream=stream)
     assert second.headers["x-gateway-cache"] != "hit" and did(second) == "cache_skip"
-    assert "bad" not in second.text
+    assert "rubbish" not in second.text
     assert entries(client)[0]["evicted_reason"] == "reask"
     # Nobody else gets it either.
-    assert "bad" not in ask(client, session=None).text
+    assert "rubbish" not in ask(client, session=None).text
 
 
 def test_rejecting_an_answer_that_came_from_the_cache(start, mock):
