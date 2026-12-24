@@ -13,7 +13,7 @@ jobs:
       postgres:
         image: pgvector/pgvector:pg16
         env: { POSTGRES_USER: gateway, POSTGRES_PASSWORD: gateway, POSTGRES_DB: gateway }
-        ports: ["5433:5432"]
+        ports: ["5544:5432"]
         options: --health-cmd "pg_isready -U gateway" --health-interval 2s --health-retries 30
       redis:
         image: redis:7

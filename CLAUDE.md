@@ -5,22 +5,33 @@ OpenAI-compatible proxy in front of several LLM providers. It adds auth, limits,
 - [project-spec.md](project-spec.md): requirements, architecture, API, data model. The source of truth. Read section 12 before copying code from the original PDF guide; it lists known bugs.
 - [docs/plan.md](docs/plan.md): versions, issues, acceptance checks.
 
-**Status:** planning. No code yet. Update this line, and add a Commands section with real, tested commands, as part of v0.1.
+**Status:** v0.1 done. See [CHANGELOG.md](CHANGELOG.md) for what each version added and measured.
+
+## Commands
+
+```bash
+uv sync                              # install
+docker compose up -d --wait          # Postgres on 5544, Redis on 6380
+uv run python -m gateway.migrate     # apply migrations, safe to repeat
+uv run pytest -q                     # tests; need both databases
+uv run ruff check . && uv run ruff format .
+uv run uvicorn gateway.main:create_app --factory --port 8000
+```
 
 ## Stack
 
-Python 3.12, FastAPI, httpx, asyncpg, redis.asyncio, Postgres 16 + pgvector, Redis 7, pytest, Docker Compose. The machine's default `python3` is newer, so create the virtual environment with `python3.12`.
+Python 3.12 managed by uv, FastAPI, httpx, asyncpg, redis.asyncio, Postgres 16 + pgvector, Redis 7, pytest, Docker Compose.
 
 ## Workflow
 
 1. Every change starts from a GitHub issue in the current version's milestone.
 2. Branch from an up-to-date `main`: `feat/12-streaming-proxy`, also `fix/`, `docs/`, `test/`, `chore/`, `refactor/`.
 3. Commits follow Conventional Commits: `feat(cache): scope entries by tenant`.
-4. One issue per PR. The PR body has: what and why, how it was tested, and `Closes #12`.
-5. CI must be green. Squash merge, then delete the branch. Never push directly to `main`.
-6. When a milestone is finished, tag `v0.N.0` and publish a GitHub release with the measured results.
+4. Closely coupled issues may share a PR. The PR body has: what and why, how it was tested, and a `Closes #12` line per issue.
+5. CI must be green. Use a merge commit, then delete the branch. Never push directly to `main`.
+6. When a milestone is finished, update CHANGELOG.md, tick its checks in docs/plan.md, update the status above and tag `v0.N.0`.
 
-Ask before merging, tagging or publishing a release. If scope changes, update the spec in the same PR.
+Ask before publishing a release or making the repo public. If scope changes, update the spec in the same PR.
 
 Labels: `type:feature|bug|docs|test|chore`, `priority:p0|p1|p2`, `area:api|auth|limits|guardrails|cache|routing|providers|tracing|dashboard|evals|recovery|infra`.
 

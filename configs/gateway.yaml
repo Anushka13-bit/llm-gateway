@@ -1,0 +1,9 @@
+# Prices are USD per million tokens. Claude prices checked 2026-12-24:
+# https://platform.claude.com/docs/en/about-claude/pricing
+providers:
+  ollama: {type: openai_compat, base_url: "http://localhost:11434/v1", timeout_s: 120}
+
+models:
+  fast:
+    backends:
+      - {provider: ollama, model: "llama3.2:latest", price: {input: 0, output: 0}}
