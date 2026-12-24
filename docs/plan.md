@@ -159,9 +159,9 @@ Each bullet under "Issues" below is one GitHub issue, in the order listed. Close
 7. `feat(dashboard)`: request explorer (DSH-4)
 
 **Done when**
-- [ ] One command produces the table for always-large, always-small and cache-only
+- [x] One command produces the table for always-large, always-small and cache-only
 - [ ] Judge agreement and cache false-hit rate are reported
-- [ ] A run stops at its spend cap
+- [x] A run stops at its spend cap
 
 ## v0.9 Cascade and recovery
 

@@ -189,7 +189,7 @@ P0 = must have for the demo, P1 = should have, P2 = stretch. IDs are used in Git
 | Counters, sessions | Redis 7 with Lua | Atomic updates |
 | Storage | Postgres 16 + pgvector, asyncpg | One database for logs and vectors |
 | Embeddings | nomic-embed-text through Ollama, 768 dimensions | Free and local, with no machine-learning packages in the gateway. Any `/embeddings` endpoint works |
-| Dashboard | Grafana; small Streamlit trace explorer | Fast to build |
+| Dashboard | Grafana; one plain HTML page as trace explorer | No extra service |
 | Evals | Python CLI, JSONL datasets | Reproducible |
 | Load test | Locust | Python, like the rest |
 | Packaging | Docker Compose, GitHub Actions | One command to run |
@@ -233,7 +233,6 @@ Response headers: `X-Trace-Id`, `X-Gateway-Cache`, `X-Gateway-Model`, `X-Gateway
 | conversations | tenant_id, user_ref, started_at, last_seen_at, attempt_count, frustration_score, status |
 | turn_signals | request_id, conversation_id, signal_type, value |
 | interventions | request_id, level, type, reason, extra_cost_usd, outcome |
-| eval_runs / eval_results | config, dataset / example_id, output, cost_usd, latency_ms, quality_score, judge_notes |
 
 Money is `NUMERIC` in Postgres, `Decimal` in Python and integer nano-dollars in Redis.
 

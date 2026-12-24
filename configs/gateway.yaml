@@ -17,6 +17,10 @@ models:
       - {provider: ollama, model: "mistral:latest", price: {input: 0, output: 0}}
       - {provider: anthropic, model: claude-haiku-5-5, price: {input: 0.10, output: 0.50}}
       - {provider: gemini, model: gemini-3.5-flash-lite, price: {input: 0.30, output: 2.50}}
+  # `fast` without the free local model. The evals use it, because a $0 price makes any saving look good.
+  fast-hosted:
+    backends:
+      - {provider: anthropic, model: claude-haiku-5-5, price: {input: 0.10, output: 0.50}}
   balanced:
     backends:
       - {provider: anthropic, model: claude-sonnet-5-6, price: {input: 2, output: 10}}
@@ -25,6 +29,10 @@ models:
     backends:
       - {provider: anthropic, model: claude-opus-5-6, price: {input: 4, output: 20}}
       - {provider: gemini, model: gemini-4-carbon, price: {input: 4, output: 20}}
+  # For evals. Its maker must differ from the models it judges, so it has no backup.
+  judge:
+    backends:
+      - {provider: gemini, model: gemini-helium, price: {input: 1.50, output: 7.50}}
 
 auto:
   rules:

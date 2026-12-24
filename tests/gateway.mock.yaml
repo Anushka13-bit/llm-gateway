@@ -1,0 +1,15 @@
+# For checking the eval pipeline without a real model. The prices are made up. See tests/test_evals.py.
+# Mock server on 8111: uvicorn mock_provider.main:create_app --factory --port 8111
+providers:
+  mock: {type: openai_compat, base_url: "http://localhost:8111/v1"}
+
+models:
+  best: {backends: [{provider: mock, model: mock-large, price: {input: 10, output: 20}}]}
+  fast: {backends: [{provider: mock, model: mock-local, price: {input: 0, output: 0}}]}
+  fast-hosted: {backends: [{provider: mock, model: mock-small, price: {input: 1, output: 2}}]}
+  judge: {backends: [{provider: mock, model: mock-judge, price: {input: 1, output: 2}}]}
+
+cache:
+  provider: mock
+  model: mock-embed
+  threshold: 0.8    # lower than the real one, so that the mock also produces false hits

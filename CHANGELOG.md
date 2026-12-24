@@ -31,6 +31,18 @@ Without embeddings, only exact repeats and complaints are noticed, and the secon
 
 Known limits: rewriting works only if the client sends the earlier messages. While Redis is down, a user who asks again can get the same cached answer.
 
+## v0.8 Eval harness
+
+- **One command compares setups:** `python -m evals.compare --run first --cap 2.00 --judge judge` sends 292 labelled prompts through always-large, always-small (with and without the local model) and cache-only. It prints cost, speed, checks passed, judge score and wrong cache hits.
+- **Spend cap:** it covers all setups and the judge. Requests in flight are counted. The same command resumes a stopped run.
+- **Scoring:** 212 prompts have a checkable answer. The other 80 are scored by a judge from another maker (Gemini). Side-by-side judging asks in both orders, and a judge that changes its mind counts as a tie.
+- **Judge check:** `python -m evals.agreement` compares the judge with 50 answers labelled by a person.
+- **Request explorer:** `/admin/explorer` lists requests and shows each trace. It asks for the admin token.
+
+**Not measured yet:** quality, savings, judge agreement and the real rate of wrong cache hits. They need provider keys and the 50 human labels. So far the pipeline has only run against mock models.
+
+Results are files in `evals/results/`, not database tables. Replaying stored prompts is not built, but `--workload` takes any file in the same format.
+
 ## Fixes after v0.7
 
 - **Wrong cache hits:** symbols and repeated numbers must now match, so `5+3` and `5-3`, or C++ and C#, no longer share an answer. "Isn’t" with a curly apostrophe counts as "not".

@@ -54,6 +54,7 @@ def create_app(settings: Settings | None = None, config: GatewayConfig | None = 
     install_error_handlers(app)
     app.include_router(chat.router)
     app.include_router(admin.router)
+    app.include_router(admin.page)
 
     @app.get("/health")
     async def health():

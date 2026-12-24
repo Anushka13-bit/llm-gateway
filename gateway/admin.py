@@ -2,10 +2,12 @@ import json
 import secrets
 from datetime import datetime
 from decimal import Decimal
+from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from gateway.auth import create_key
@@ -19,6 +21,21 @@ async def require_admin(request: Request) -> None:
 
 
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
+
+# Open to anyone, because it holds no data: the page asks for the token and calls the endpoints below.
+page = APIRouter()
+EXPLORER = (Path(__file__).parent / "explorer.html").read_text()
+PAGE_HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+    "connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+}
+
+
+@page.get("/admin/explorer")
+async def explorer():
+    return HTMLResponse(EXPLORER, headers=PAGE_HEADERS)
 
 
 @router.get("/requests")
@@ -62,6 +79,17 @@ async def get_trace(trace_id: UUID, request: Request):
         "request": dict(row),
         "spans": [dict(s) | {"attributes": json.loads(s["attributes"])} for s in spans],
     }
+
+
+@router.get("/models")
+async def list_models(request: Request):
+    """The models behind each alias, counting only backends that are switched on."""
+    state = request.app.state
+    models = {alias: [b.model for b in tier] for alias, tier in state.tiers.items()}
+    if auto := state.config.auto:
+        targets = {auto.default, *(r.use for r in auto.rules), *auto.tenants.values()}
+        models["auto"] = sorted({m for t in targets for m in models[t]})
+    return {"models": models}
 
 
 class NewKey(BaseModel):
