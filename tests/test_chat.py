@@ -3,7 +3,16 @@ import pytest
 
 from gateway.config import GatewayConfig, Settings
 from gateway.main import create_app
-from tests.conftest import ADMIN_TOKEN, DATABASE_URL, base_config, eventually, request_row, seen, sql
+from tests.conftest import (
+    ADMIN_TOKEN,
+    DATABASE_URL,
+    REDIS_URL,
+    base_config,
+    eventually,
+    request_row,
+    seen,
+    sql,
+)
 from tests.live import LiveServer
 
 HELLO = [{"role": "user", "content": "hello there"}]
@@ -95,7 +104,9 @@ def test_disconnect_stops_the_provider_and_is_logged(client, mock):
 
 def test_shutdown_loses_no_rows(make_client, mock, mock_url):
     config = GatewayConfig.model_validate(base_config(mock_url))
-    settings = Settings(admin_token=ADMIN_TOKEN, database_url=DATABASE_URL, _env_file=None)
+    settings = Settings(
+        admin_token=ADMIN_TOKEN, database_url=DATABASE_URL, redis_url=REDIS_URL, _env_file=None
+    )
     with LiveServer(create_app(settings, config)) as url:
         app = make_client(url)
         for _ in range(20):

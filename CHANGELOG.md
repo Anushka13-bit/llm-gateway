@@ -2,6 +2,16 @@
 
 What each version added and what was measured. Newest first.
 
+## v0.4 Limits and budgets
+
+- Requests and tokens per minute for each key: token buckets in Redis, checked and updated in one Lua script.
+- Daily and monthly budgets per tenant. The worst case is reserved before the call and settled to the real cost after it, on every exit path.
+- One warning in the log when a tenant reaches 80% of a budget.
+- If Redis is down, rate limits let requests through and budgets reject them with a 503.
+- Admin endpoints to create keys and set budgets.
+
+Measured: 100 parallel requests against a limit of 10 let 10 to 12 through. 40 parallel requests never took a tenant over budget. Redis spend equals the Postgres total exactly.
+
 ## v0.3 Tracing and cost
 
 - Every request has a trace: one span per stage, with timing and the decision taken.

@@ -63,8 +63,9 @@ def create_app() -> FastAPI:
         text = b.replies.pop(0) if b.replies else b.reply
         if text is None:
             text = "Mock answer to: " + body["messages"][-1]["content"][:60]
-        tokens_in = b.tokens_in or sum(len(m["content"].split()) for m in body["messages"])
-        tokens_out = b.tokens_out or len(text.split())
+        words = sum(len(m["content"].split()) for m in body["messages"])
+        tokens_in = words if b.tokens_in is None else b.tokens_in
+        tokens_out = len(text.split()) if b.tokens_out is None else b.tokens_out
         usage = {
             "prompt_tokens": tokens_in,
             "completion_tokens": tokens_out,

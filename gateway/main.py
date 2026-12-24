@@ -9,6 +9,7 @@ from gateway import admin, chat
 from gateway.background import Background
 from gateway.config import GatewayConfig, Settings, load_config
 from gateway.errors import install_error_handlers
+from gateway.limits import Limiter
 from gateway.providers.registry import build_providers, usable_tiers
 
 
@@ -21,6 +22,7 @@ def create_app(settings: Settings | None = None, config: GatewayConfig | None = 
         state = app.state
         state.settings, state.config = settings, config
         state.db = await asyncpg.create_pool(settings.database_url, min_size=2, max_size=20)
+        state.limiter = Limiter(settings.redis_url)
         state.background = Background()
         state.providers = build_providers(config)
         state.tiers = usable_tiers(config, state.providers)
@@ -28,6 +30,7 @@ def create_app(settings: Settings | None = None, config: GatewayConfig | None = 
         await state.background.drain()
         for provider in state.providers.values():
             await provider.close()
+        await state.limiter.close()
         await state.db.close()
 
     app = FastAPI(title="LLM Gateway", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

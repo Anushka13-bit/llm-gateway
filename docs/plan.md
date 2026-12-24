@@ -94,12 +94,12 @@ Each bullet under "Issues" below is one GitHub issue, in the order listed. Close
 6. `feat(limits)`: alert at 80% of budget (LIM-4)
 
 **Done when**
-- [ ] 100 parallel requests against a limit of 10 let through about 10
-- [ ] Parallel requests cannot push a tenant over budget
-- [ ] Provider errors and cancelled streams leave no reservation behind
-- [ ] Redis spend equals the Postgres total within rounding
-- [ ] Rejected requests appear in `requests` with a trace
-- [ ] With Redis stopped, budgets reject with 503
+- [x] 100 parallel requests against a limit of 10 let through about 10
+- [x] Parallel requests cannot push a tenant over budget
+- [x] Provider errors and cancelled streams leave no reservation behind
+- [x] Redis spend equals the Postgres total within rounding
+- [x] Rejected requests appear in `requests` with a trace
+- [x] With Redis stopped, budgets reject with 503
 
 ## v0.5 Resilience and routing
 

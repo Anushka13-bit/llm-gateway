@@ -207,7 +207,7 @@ Response headers: `X-Trace-Id`, `X-Gateway-Cache`, `X-Gateway-Model`, `X-Gateway
 
 ### 7.2 Admin endpoints (admin token, compared in constant time)
 
-`POST /admin/keys`, `PUT /admin/budgets/{tenant_id}`, `GET /admin/requests`, `GET /admin/traces/{trace_id}`, `GET /admin/frustration`. Eval runs start from the CLI; `POST /admin/evals` is deferred because nothing needs it yet.
+`POST /admin/keys`, `PUT /admin/budgets/{tenant_id}` with `daily_usd` and `monthly_usd`, `GET /admin/requests`, `GET /admin/traces/{trace_id}`, `GET /admin/frustration`. Eval runs start from the CLI; `POST /admin/evals` is deferred because nothing needs it yet.
 
 ### 7.3 Errors
 
@@ -235,7 +235,7 @@ Response headers: `X-Trace-Id`, `X-Gateway-Cache`, `X-Gateway-Model`, `X-Gateway
 | interventions | request_id, level, type, reason, extra_cost_usd, outcome |
 | eval_runs / eval_results | config, dataset / example_id, output, cost_usd, latency_ms, quality_score, judge_notes |
 
-Money is `NUMERIC` in Postgres, `Decimal` in Python and integer micro-dollars in Redis.
+Money is `NUMERIC` in Postgres, `Decimal` in Python and integer nano-dollars in Redis.
 
 ## 9. Key behaviours
 

@@ -1,10 +1,13 @@
 import json
 import secrets
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
 
+from gateway.auth import create_key
 from gateway.errors import GatewayError
 
 
@@ -58,3 +61,41 @@ async def get_trace(trace_id: UUID, request: Request):
         "request": dict(row),
         "spans": [dict(s) | {"attributes": json.loads(s["attributes"])} for s in spans],
     }
+
+
+class NewKey(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tenant: str = Field(min_length=1, max_length=100)
+    rpm_limit: int = Field(60, gt=0)
+    tpm_limit: int = Field(100_000, gt=0)
+    allowed_models: list[str] | None = None
+
+
+@router.post("/keys", status_code=201)
+async def new_key(body: NewKey, request: Request):
+    unknown = set(body.allowed_models or []) - set(request.app.state.tiers)
+    if unknown:
+        raise GatewayError(400, f"Unknown models: {', '.join(sorted(unknown))}", "unknown_model")
+    return await create_key(request.app.state.db, **body.model_dump())
+
+
+class Budget(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    daily_usd: Decimal = Field(ge=0, max_digits=12, decimal_places=6)
+    monthly_usd: Decimal = Field(ge=0, max_digits=12, decimal_places=6)
+
+
+@router.put("/budgets/{tenant_id}")
+async def set_budget(tenant_id: int, body: Budget, request: Request):
+    row = await request.app.state.db.fetchrow(
+        "UPDATE tenants SET daily_budget_usd = $2, monthly_budget_usd = $3 WHERE id = $1 "
+        "RETURNING id AS tenant_id, name, daily_budget_usd, monthly_budget_usd",
+        tenant_id,
+        body.daily_usd,
+        body.monthly_usd,
+    )
+    if row is None:
+        raise GatewayError(404, "No such tenant", "tenant_not_found")
+    return dict(row)

@@ -5,6 +5,7 @@ import time
 import asyncpg
 import httpx
 import pytest
+import redis
 
 from gateway.auth import create_key
 from gateway.config import GatewayConfig, Settings
@@ -17,6 +18,7 @@ from tests.live import LiveServer
 WORKER = os.getenv("PYTEST_XDIST_WORKER", "gw0")
 SERVER_URL = os.getenv("TEST_DATABASE_SERVER", "postgresql://gateway:gateway@localhost:5544")
 DATABASE_URL = f"{SERVER_URL}/test_{WORKER}"
+REDIS_URL = f"{os.getenv('TEST_REDIS_SERVER', 'redis://localhost:6380')}/{int(WORKER[2:]) + 1}"
 ADMIN_TOKEN = "test-admin-token-123"
 PRICE = {"input": 1, "output": 2}
 
@@ -61,6 +63,7 @@ def database():
         await migrate(DATABASE_URL)  # migrations must be safe to repeat
 
     asyncio.run(prepare())
+    redis.Redis.from_url(REDIS_URL).flushdb()
 
 
 @pytest.fixture
@@ -120,12 +123,14 @@ def base_config(mock_url: str) -> dict:
 
 @pytest.fixture
 def make_gateway(mock_url):
-    """Start a gateway, optionally with config sections replaced. Returns its base URL."""
+    """Start a gateway, optionally with other Redis or config sections. Returns its base URL."""
     servers = []
 
-    def start(**overrides) -> str:
+    def start(redis_url: str = REDIS_URL, **overrides) -> str:
         config = GatewayConfig.model_validate(base_config(mock_url) | overrides)
-        settings = Settings(admin_token=ADMIN_TOKEN, database_url=DATABASE_URL, _env_file=None)
+        settings = Settings(
+            admin_token=ADMIN_TOKEN, database_url=DATABASE_URL, redis_url=redis_url, _env_file=None
+        )
         server = LiveServer(create_app(settings, config))
         url = server.__enter__()
         servers.append(server)
@@ -164,6 +169,12 @@ def make_client(make_key):
 @pytest.fixture
 def gateway(make_gateway):
     return make_gateway()
+
+
+@pytest.fixture
+def admin(gateway):
+    with httpx.Client(base_url=gateway, headers={"X-Admin-Token": ADMIN_TOKEN}) as c:
+        yield c
 
 
 @pytest.fixture
